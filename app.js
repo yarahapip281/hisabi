@@ -6,7 +6,7 @@
   var VAPID = 'BLecuCnbzrWnhxPgY19dd4QqJ2VCAdCUwTLprVsWb76XPtTIOwvQ1wKDF6uLHUs6UAmMC_tY6EXEb9MxdDr_wwM';
   var SWFILE = 'sw.js';
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'home', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', editId: '', debtBucket: 'cash', dDom: '', dCount: '', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
+  var state = { user: null, tab: 'home', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', mLead: '5', editId: '', debtBucket: 'cash', dDom: '', dCount: '', dLead: '5', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -70,15 +70,15 @@
   }
   function debts() { return getData().debts; }
   function notes() { return getData().notes || []; }
-  function addNote(text, date) {
+  function addNote(text, date, lead) {
     var d = getData();
     d.notes = d.notes || [];
-    d.notes.push({ id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text: text, date: date, ts: Date.now(), upd: Date.now() });
+    d.notes.push({ id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text: text, date: date, lead: (lead === undefined ? 5 : lead), ts: Date.now(), upd: Date.now() });
     setData(d);
   }
-  function updNote(id, text, date) {
+  function updNote(id, text, date, lead) {
     var d = getData();
-    (d.notes || []).forEach(function (x) { if (x.id === id) { x.text = text; x.date = date; x.upd = Date.now(); } });
+    (d.notes || []).forEach(function (x) { if (x.id === id) { x.text = text; x.date = date; x.lead = (lead === undefined ? leadOf(x) : lead); x.upd = Date.now(); } });
     setData(d);
   }
   function delNote(id) {
@@ -105,6 +105,7 @@
     return 'فات من ' + Math.abs(n) + ' يوم';
   }
   function rem(x) { return Math.max(0, num(x.total) - num(x.paid)); }
+  function leadOf(x) { var v = x.lead; if (v === undefined || v === null || v === '') return 5; var n = num(v); return (isFinite(n) && n >= 0) ? Math.floor(n) : 5; }
   function domOf(x) { var d = num(x.dom); return d >= 1 && d <= 28 ? d : 0; }
   function addMonths(d, n, dom) {
     var y = d.getFullYear(), m = d.getMonth() + n, day = dom || d.getDate();
@@ -128,7 +129,7 @@
     var d = nextDue(x); if (!d) return null;
     var t0 = new Date(); t0.setHours(0, 0, 0, 0);
     var days = Math.round((d.getTime() - t0.getTime()) / 86400000);
-    return { date: dn(d.getTime()), days: days, soon: days <= 5 };
+    return { date: dn(d.getTime()), days: days, soon: days <= leadOf(x) };
   }
   function instLeft(x) {
     var c = num(x.count);
@@ -473,8 +474,8 @@
     var mem = kind === 'mem';
     var head = mem ? 'تذكير التذكارات على التليفون' : 'تذكير الأقساط على التليفون';
     var desc = mem
-      ? 'إشعار من التطبيق يوم ميعاد التذكار نفسه، وفيه اللي انت كتبته.'
-      : 'إشعار من التطبيق قبل القسط بـ5 أيام، وإشعار تاني يوم القسط نفسه.';
+      ? 'إشعار قبل ميعاد التذكار بالمدة اللي انت تحددها، ويوم الميعاد نفسه.'
+      : 'إشعار قبل القسط بالمدة اللي انت تحددها (5 أيام افتراضي)، وإشعار تاني يوم القسط نفسه.';
     var body;
     if (state.pushOn) body = '<p class="okline">التذكير شغال على التليفون ده ✓</p>';
     else if (!pushSupported()) body = '<p class="fine">المتصفح ده مش بيدعم الإشعارات — افتح التطبيق من كروم على أندرويد.</p>';
@@ -497,6 +498,7 @@
     var html = '<div class="card"><h2>تذكار</h2>' + notifBox('mem') +
       field('اكتب اللي عايز تفتكره', 'mtext', editing ? editing.text : state.mText, 'مثال: أروح للدكتور') +
       field('التاريخ', 'mdate', editing ? editing.date : (state.mDate || state.day), '', 'date') +
+      field('فكّرني قبلها بكام يوم', 'mlead', editing ? String(leadOf(editing)) : state.mLead, '5', 'tel', 'numeric') +
       (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
       '<button class="btn" id="' + (editing ? 'save-mem' : 'add-mem') + '">' + (editing ? 'حفظ التعديل' : 'احفظ التذكار') + '</button>' +
       (editing ? '<button class="tiny" id="cancel-mem" style="width:100%;margin-top:8px">إلغاء التعديل</button>' : '') +
@@ -508,7 +510,7 @@
 
   function memRow(x) {
     var n = memDays(x);
-    var chip = n === null ? '' : (n === 0 ? '<span class="chip today">النهارده</span>' : (n < 0 ? '<span class="chip past">فات</span>' : (n <= 5 ? '<span class="chip soon">قريب</span>' : '')));
+    var chip = n === null ? '' : (n === 0 ? '<span class="chip today">النهارده</span>' : (n < 0 ? '<span class="chip past">فات</span>' : (n <= leadOf(x) ? '<span class="chip soon">قريب</span>' : '')));
     var ctrl = state.delId === x.id
       ? '<button class="tiny rowdel" data-mdel-confirm="' + esc(x.id) + '">تأكيد الحذف</button>'
       : '<button class="tiny" data-mdel="' + esc(x.id) + '" aria-label="حذف">🗑️</button>';
@@ -545,6 +547,7 @@
       field('القسط الشهري (اختياري)', 'dmonthly', state.dMonthly, '0') +
       field('عدد الأقساط (اختياري)', 'dcount', state.dCount, 'مثال: 10') +
       field('يوم الاستحقاق في الشهر (1-28)', 'ddom', state.dDom, 'مثال: 20', 'tel', 'numeric') +
+      field('فكّرني قبلها بكام يوم', 'dlead', state.dLead, '5', 'tel', 'numeric') +
       bucketPick('debt', state.debtBucket) +
       (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
       '<button class="btn" id="add-debt">ضيف الالتزام</button></div>';
@@ -710,11 +713,12 @@
     };
     if ((el = document.getElementById('f-mtext'))) el.oninput = function (e) { state.mText = e.target.value; };
     if ((el = document.getElementById('f-mdate'))) el.onchange = function (e) { state.mDate = e.target.value; };
+    if ((el = document.getElementById('f-mlead'))) el.oninput = function (e) { state.mLead = e.target.value; };
     document.querySelectorAll('[data-medit]').forEach(function (b) {
       b.onclick = function () {
         var id = b.getAttribute('data-medit');
         var cur = notes().filter(function (x) { return x.id === id; })[0];
-        state.editId = id; state.mText = cur ? cur.text : ''; state.mDate = cur ? cur.date : ''; state.err = '';
+        state.editId = id; state.mText = cur ? cur.text : ''; state.mDate = cur ? cur.date : ''; state.mLead = cur ? String(leadOf(cur)) : '5'; state.err = '';
         render();
       };
     });
@@ -733,8 +737,10 @@
       var txt = state.mText.trim(), dt = state.mDate || state.day;
       if (!txt) return fail('اكتب اللي عايز تفتكره');
       if (!dt) return fail('اختار التاريخ');
-      addNote(txt, dt);
-      state.mText = ''; state.mDate = ''; state.err = '';
+      var lead = state.mLead.trim() === '' ? 5 : num(state.mLead);
+      if (!isFinite(lead) || lead < 0 || lead > 60 || Math.round(lead) !== lead) return fail('فكّرني قبلها لازم يكون رقم صحيح من 0 لـ 60 يوم');
+      addNote(txt, dt, lead);
+      state.mText = ''; state.mDate = ''; state.mLead = '5'; state.err = '';
       render();
     };
     if ((el = document.getElementById('save-mem'))) el.onclick = function () {
@@ -743,8 +749,10 @@
       if (!cur) { state.editId = ''; return render(); }
       if (!txt) return fail('اكتب اللي عايز تفتكره');
       if (!dt) return fail('اختار التاريخ');
-      updNote(state.editId, txt, dt);
-      state.editId = ''; state.mText = ''; state.mDate = ''; state.err = '';
+      var lead2 = state.mLead.trim() === '' ? 5 : num(state.mLead);
+      if (!isFinite(lead2) || lead2 < 0 || lead2 > 60 || Math.round(lead2) !== lead2) return fail('فكّرني قبلها لازم يكون رقم صحيح من 0 لـ 60 يوم');
+      updNote(state.editId, txt, dt, lead2);
+      state.editId = ''; state.mText = ''; state.mDate = ''; state.mLead = '5'; state.err = '';
       render();
     };
     if ((el = document.getElementById('f-dname'))) el.oninput = function (e) { state.dName = e.target.value; };
@@ -754,6 +762,7 @@
     if ((el = document.getElementById('f-dmonthly'))) el.oninput = function (e) { state.dMonthly = e.target.value; };
     if ((el = document.getElementById('f-dcount'))) el.oninput = function (e) { state.dCount = e.target.value; };
     if ((el = document.getElementById('f-ddom'))) el.oninput = function (e) { state.dDom = e.target.value; };
+    if ((el = document.getElementById('f-dlead'))) el.oninput = function (e) { state.dLead = e.target.value; };
     if ((el = document.getElementById('add-debt'))) el.onclick = function () {
       var nm = state.dName.trim(), total = num(state.dTotal), paid = num(state.dPaid);
       if (!nm) return fail('اكتب الاسم أو الجهة');
@@ -761,10 +770,12 @@
       if (paid > total) return fail('المدفوع أكبر من الكلي');
       var dom = state.dDom.trim() === '' ? 0 : num(state.dDom);
       if (dom !== 0 && (dom < 1 || dom > 28 || Math.round(dom) !== dom)) return fail('يوم الاستحقاق لازم يكون من 1 لـ 28');
+      var lead = state.dLead.trim() === '' ? 5 : num(state.dLead);
+      if (!isFinite(lead) || lead < 0 || lead > 60 || Math.round(lead) !== lead) return fail('فكّرني قبلها لازم يكون رقم صحيح من 0 لـ 60 يوم');
       var cnt = state.dCount.trim() === '' ? 0 : num(state.dCount);
       if (cnt !== 0 && (cnt < 1 || Math.round(cnt) !== cnt)) return fail('عدد الأقساط لازم يكون رقم صحيح 1 أو أكتر');
-      addDebt({ side: state.debtSide, name: nm, total: total, paid: paid, due: state.dDue || '', monthly: num(state.dMonthly), dom: dom, count: cnt, paidCount: 0, note: '', ts: Date.now() });
-      state.dName = ''; state.dTotal = ''; state.dPaid = ''; state.dDue = ''; state.dMonthly = ''; state.dDom = ''; state.dCount = ''; state.err = '';
+      addDebt({ side: state.debtSide, name: nm, total: total, paid: paid, due: state.dDue || '', monthly: num(state.dMonthly), dom: dom, count: cnt, lead: lead, paidCount: 0, note: '', ts: Date.now() });
+      state.dName = ''; state.dTotal = ''; state.dPaid = ''; state.dDue = ''; state.dMonthly = ''; state.dDom = ''; state.dCount = ''; state.dLead = '5'; state.err = '';
       render();
     };
     document.querySelectorAll('[data-view]').forEach(function (b) { b.onclick = function () { state.view = b.getAttribute('data-view'); render(); }; });

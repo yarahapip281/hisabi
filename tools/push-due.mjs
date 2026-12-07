@@ -38,6 +38,7 @@ function addMonths(ms, n, dom) {
   const day = Math.min(dom || d.getUTCDate(), last);
   return Date.UTC(y, m, day);
 }
+function leadOf(x) { const v = x.lead; if (v === undefined || v === null || v === '') return 5; const n = Number(v); return isFinite(n) && n >= 0 ? Math.floor(n) : 5; }
 function domOf(x) { const n = Number(x.dom); return n >= 1 && n <= 28 ? n : 0; }
 function nextDue(x, todayISOStr) {
   const dom = domOf(x), t = parseISO(todayISOStr);
@@ -86,9 +87,12 @@ async function deliver(subs, payload, tag) {
 let sent = 0, skipped = 0, dead = 0, candidates = 0, notesSent = 0;
 for (const st of res.states || []) {
   const subs = subsByUser.get(st.user_id) || [];
-  if (!subs.length) continue;
+  if (!subs.length && !DRY) continue;
   for (const n of (st.data && st.data.notes) || []) {
-    if (!n || !n.id || !n.date || n.date !== today || !n.text) continue;
+    if (!n || !n.id || !n.date || !n.text) continue;
+    const nDays = Math.round((parseISO(n.date) - parseISO(today)) / DAY);
+    const nLead = leadOf(n);
+    if (nDays !== 0 && nDays !== nLead) continue;
     candidates++;
     if (DRY) { console.log('WOULD SEND NOTE', st.user_id, n.id, n.date, '|', n.text); continue; }
     const freshNote = await rpc('hs_sent', { p_token: TOKEN, p_user_id: st.user_id, p_debt_id: n.id, p_due_date: n.date });
@@ -104,7 +108,7 @@ for (const st of res.states || []) {
     const dueMs = nextDue(d, today);
     if (dueMs === null) continue;
     const days = Math.round((dueMs - parseISO(today)) / DAY);
-    if (days !== 5 && days !== 0) continue;
+    if (days !== 0 && days !== leadOf(d)) continue;
     const dueISO = isoOf(dueMs);
     const dom = domOf(d) || new Date(dueMs).getUTCDate();
     const amount = Math.min(monthly, rem);
