@@ -6,7 +6,7 @@
   var VAPID = 'BLecuCnbzrWnhxPgY19dd4QqJ2VCAdCUwTLprVsWb76XPtTIOwvQ1wKDF6uLHUs6UAmMC_tY6EXEb9MxdDr_wwM';
   var SWFILE = 'sw.js';
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, debtBucket: 'cash', dDom: '', dCount: '', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
+  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', editId: '', debtBucket: 'cash', dDom: '', dCount: '', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -44,7 +44,7 @@
 
   // ---- data ----
   function dataKey(id) { return 'u:' + id + ':money'; }
-  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; return d; }
+  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; return d; }
   function setData(d) { write(dataKey(state.user.id), d); if (typeof syncPush === 'function') syncPush(); }
   function items() { return getData().items; }
   function typ(x) { return x && x.type === 'tr' ? 'tr' : (x && x.type === 'in' ? 'in' : 'out'); }
@@ -69,6 +69,41 @@
     setData(d);
   }
   function debts() { return getData().debts; }
+  function notes() { return getData().notes || []; }
+  function addNote(text, date) {
+    var d = getData();
+    d.notes = d.notes || [];
+    d.notes.push({ id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text: text, date: date, ts: Date.now(), upd: Date.now() });
+    setData(d);
+  }
+  function updNote(id, text, date) {
+    var d = getData();
+    (d.notes || []).forEach(function (x) { if (x.id === id) { x.text = text; x.date = date; x.upd = Date.now(); } });
+    setData(d);
+  }
+  function delNote(id) {
+    var d = getData();
+    d.notes = (d.notes || []).filter(function (x) { return x.id !== id; });
+    d.tomb[id] = Date.now();
+    setData(d);
+  }
+  function memDays(x) {
+    if (!x.date) return null;
+    var t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    var d = new Date(x.date + 'T12:00:00'); if (!isFinite(d.getTime())) return null; d.setHours(0, 0, 0, 0);
+    return Math.round((d.getTime() - t0.getTime()) / 86400000);
+  }
+  function memWhen(x) {
+    var n = memDays(x);
+    if (n === null) return '';
+    if (n === 0) return 'النهارده';
+    if (n === 1) return 'بكرة';
+    if (n === 2) return 'بعد بكرة';
+    if (n > 0) return 'باقي ' + n + ' أيام';
+    if (n === -1) return 'فات من يوم';
+    if (n === -2) return 'فات من يومين';
+    return 'فات من ' + Math.abs(n) + ' يوم';
+  }
   function rem(x) { return Math.max(0, num(x.total) - num(x.paid)); }
   function domOf(x) { var d = num(x.dom); return d >= 1 && d <= 28 ? d : 0; }
   function addMonths(d, n, dom) {
@@ -160,7 +195,7 @@
     }).then(function (r) { return r.json(); }).catch(function () { return null; });
   }
   function mergeState(a, b) {
-    var out = { items: [], debts: [], tomb: {} }, seen = {}, seenD = {};
+    var out = { items: [], debts: [], notes: [], tomb: {} }, seen = {}, seenD = {}, seenN = {};
     [b, a].forEach(function (st) {
       if (!st || typeof st !== 'object') return;
       (Array.isArray(st.debts) ? st.debts : []).forEach(function (x) {
@@ -174,10 +209,15 @@
         if (!x || !x.id || seen[x.id]) return;
         seen[x.id] = 1; out.items.push(x);
       });
+      (Array.isArray(st.notes) ? st.notes : []).forEach(function (x) {
+        if (!x || !x.id || seenN[x.id]) return;
+        seenN[x.id] = 1; out.notes.push(x);
+      });
       Object.keys(st.tomb || {}).forEach(function (k) { out.tomb[k] = Math.max(out.tomb[k] || 0, st.tomb[k] || 0); });
     });
     out.items = out.items.filter(function (x) { return !(out.tomb[x.id] && out.tomb[x.id] >= (x.upd || 0)); });
     out.debts = out.debts.filter(function (x) { return !(out.tomb[x.id] && out.tomb[x.id] >= (x.upd || 0)); });
+    out.notes = out.notes.filter(function (x) { return !(out.tomb[x.id] && out.tomb[x.id] >= (x.upd || 0)); });
     out.items.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
     return out;
   }
@@ -303,7 +343,8 @@
       ['bal', 'الرصيد', ico('<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="17" cy="14.5" r="1"/>')],
       ['in', 'الوارد', ico('<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>')],
       ['log', 'السجل', ico('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/>')],
-      ['debt', 'الالتزامات', ico('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3 11h18"/>')]
+      ['debt', 'الالتزامات', ico('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3 11h18"/>')],
+      ['mem', 'تذكار', ico('<path d="M6 4h12v16l-6-4-6 4z"/>')]
     ];
     var head = '<div class="wrap"><div class="top"><h1>حسابي</h1><button class="out" id="logout">خروج</button></div>';
     var nav = '<nav class="bottomnav">' + tabs.map(function (t) {
@@ -318,6 +359,7 @@
     if (state.tab === 'bal') return balView();
     if (state.tab === 'in') return inView();
     if (state.tab === 'debt') return debtView();
+    if (state.tab === 'mem') return memView();
     return logView();
   }
 
@@ -389,6 +431,41 @@
       '<p class="fine">' + esc(key) + '</p>' +
       '<p class="fine">الوارد: ' + money(si) + ' ج.م · الخارج: ' + money(so) + ' ج.م · الفرق: ' + money(si - so) + ' ج.م</p>' +
       (shown.length ? shown.map(rowHtml).join('') : '<p class="fine">مفيش حركة في الفترة دي</p>') + '</div>';
+  }
+
+  function memView() {
+    var all = notes();
+    var editing = state.editId ? all.filter(function (x) { return x.id === state.editId; })[0] : null;
+    var t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    var list = all.slice().sort(function (a, b) {
+      var na = memDays(a), nb = memDays(b);
+      if (na === null) na = 99999; if (nb === null) nb = 99999;
+      var fa = na < 0 ? 1 : 0, fb = nb < 0 ? 1 : 0;
+      if (fa !== fb) return fa - fb;
+      return fa ? (nb - na) : (na - nb);
+    });
+    var html = '<div class="card"><h2>تذكار</h2>' +
+      field('اكتب اللي عايز تفتكره', 'mtext', editing ? editing.text : state.mText, 'مثال: أروح للدكتور') +
+      field('التاريخ', 'mdate', editing ? editing.date : (state.mDate || state.day), '', 'date') +
+      (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
+      '<button class="btn" id="' + (editing ? 'save-mem' : 'add-mem') + '">' + (editing ? 'حفظ التعديل' : 'احفظ التذكار') + '</button>' +
+      (editing ? '<button class="tiny" id="cancel-mem" style="width:100%;margin-top:8px">إلغاء التعديل</button>' : '') +
+      '<p class="sidehead" style="margin-top:16px">التذكارات</p>' +
+      (list.length ? list.map(memRow).join('') : '<p class="fine">مفيش تذكارات لسه</p>') +
+      '</div>';
+    return html;
+  }
+
+  function memRow(x) {
+    var n = memDays(x);
+    var chip = n === null ? '' : (n === 0 ? '<span class="chip today">النهارده</span>' : (n < 0 ? '<span class="chip past">فات</span>' : (n <= 5 ? '<span class="chip soon">قريب</span>' : '')));
+    var ctrl = state.delId === x.id
+      ? '<button class="tiny rowdel" data-mdel-confirm="' + esc(x.id) + '">تأكيد الحذف</button>'
+      : '<button class="tiny" data-mdel="' + esc(x.id) + '" aria-label="حذف">🗑️</button>';
+    return '<div class="row mem"><button class="memtap" data-medit="' + esc(x.id) + '">' +
+      '<b>' + esc(x.text) + '</b>' +
+      '<small>' + esc(x.date || 'من غير تاريخ') + ' · ' + esc(memWhen(x)) + '</small></button>' +
+      chip + ctrl + '</div>';
   }
 
   function dsort(a, b) {
@@ -589,6 +666,45 @@
           state.err = ''; render();
         });
       }).catch(function () { state.pushOn = false; fail('مش عارف أفعل الإشعارات على الجهاز ده'); });
+    };
+    if ((el = document.getElementById('f-mtext'))) el.oninput = function (e) { state.mText = e.target.value; };
+    if ((el = document.getElementById('f-mdate'))) el.onchange = function (e) { state.mDate = e.target.value; };
+    document.querySelectorAll('[data-medit]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-medit');
+        var cur = notes().filter(function (x) { return x.id === id; })[0];
+        state.editId = id; state.mText = cur ? cur.text : ''; state.mDate = cur ? cur.date : ''; state.err = '';
+        render();
+      };
+    });
+    document.querySelectorAll('[data-mdel]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-mdel');
+        state.delId = id; render();
+        setTimeout(function () { if (state.delId === id) { state.delId = ''; render(); } }, 5000);
+      };
+    });
+    document.querySelectorAll('[data-mdel-confirm]').forEach(function (b) {
+      b.onclick = function () { delNote(b.getAttribute('data-mdel-confirm')); state.delId = ''; if (state.editId) state.editId = ''; render(); };
+    });
+    if ((el = document.getElementById('cancel-mem'))) el.onclick = function () { state.editId = ''; state.err = ''; render(); };
+    if ((el = document.getElementById('add-mem'))) el.onclick = function () {
+      var txt = state.mText.trim(), dt = state.mDate || state.day;
+      if (!txt) return fail('اكتب اللي عايز تفتكره');
+      if (!dt) return fail('اختار التاريخ');
+      addNote(txt, dt);
+      state.mText = ''; state.mDate = ''; state.err = '';
+      render();
+    };
+    if ((el = document.getElementById('save-mem'))) el.onclick = function () {
+      var txt = state.mText.trim(), dt = state.mDate;
+      var cur = notes().filter(function (x) { return x.id === state.editId; })[0];
+      if (!cur) { state.editId = ''; return render(); }
+      if (!txt) return fail('اكتب اللي عايز تفتكره');
+      if (!dt) return fail('اختار التاريخ');
+      updNote(state.editId, txt, dt);
+      state.editId = ''; state.mText = ''; state.mDate = ''; state.err = '';
+      render();
     };
     if ((el = document.getElementById('f-dname'))) el.oninput = function (e) { state.dName = e.target.value; };
     if ((el = document.getElementById('f-dtotal'))) el.oninput = function (e) { state.dTotal = e.target.value; };

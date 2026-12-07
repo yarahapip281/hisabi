@@ -63,10 +63,39 @@ for (const s of res.subs || []) {
   subsByUser.get(s.user_id).push(s);
 }
 
-let sent = 0, skipped = 0, dead = 0, candidates = 0;
+function fmtDate(iso) { const p = String(iso).split('-'); return p[2] + '-' + p[1]; }
+
+async function deliver(subs, payload, tag) {
+  let ok = 0, gone = 0;
+  for (const sub of subs) {
+    try {
+      await webpush.sendNotification(
+        { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+        JSON.stringify({ title: 'حسابي', body: payload, tag, url: './' })
+      );
+      ok++;
+    } catch (e) {
+      const code = e && e.statusCode;
+      if (code === 404 || code === 410) { gone++; await rpc('hs_drop', { p_token: TOKEN, p_endpoint: sub.endpoint }); }
+      else console.error('send failed', code, e && e.body ? String(e.body).slice(0, 140) : '');
+    }
+  }
+  return { ok, gone };
+}
+
+let sent = 0, skipped = 0, dead = 0, candidates = 0, notesSent = 0;
 for (const st of res.states || []) {
   const subs = subsByUser.get(st.user_id) || [];
   if (!subs.length) continue;
+  for (const n of (st.data && st.data.notes) || []) {
+    if (!n || !n.id || !n.date || n.date !== today || !n.text) continue;
+    candidates++;
+    if (DRY) { console.log('WOULD SEND NOTE', st.user_id, n.id, n.date, '|', n.text); continue; }
+    const freshNote = await rpc('hs_sent', { p_token: TOKEN, p_user_id: st.user_id, p_debt_id: n.id, p_due_date: n.date });
+    if (!freshNote || !freshNote.ok || !freshNote.fresh) { skipped++; continue; }
+    const r = await deliver(subs, n.text + ' — ' + fmtDate(n.date), 'note-' + n.id);
+    notesSent += r.ok; dead += r.gone;
+  }
   const debts = (st.data && st.data.debts) || [];
   for (const d of debts) {
     const rem = Math.max(0, (Number(d.total) || 0) - (Number(d.paid) || 0));
@@ -86,19 +115,8 @@ for (const st of res.states || []) {
     if (DRY) { console.log('WOULD SEND', st.user_id, d.id, dueISO, '|', body); continue; }
     const fresh = await rpc('hs_sent', { p_token: TOKEN, p_user_id: st.user_id, p_debt_id: d.id, p_due_date: dueISO });
     if (!fresh || !fresh.ok || !fresh.fresh) { skipped++; continue; }
-    for (const sub of subs) {
-      try {
-        await webpush.sendNotification(
-          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-          JSON.stringify({ title: 'حسابي', body, tag: 'due-' + d.id, url: './' })
-        );
-        sent++;
-      } catch (e) {
-        const code = e && e.statusCode;
-        if (code === 404 || code === 410) { dead++; await rpc('hs_drop', { p_token: TOKEN, p_endpoint: sub.endpoint }); }
-        else console.error('send failed', code, e && e.body ? String(e.body).slice(0, 140) : '');
-      }
-    }
+    const r = await deliver(subs, body, 'due-' + d.id);
+    sent += r.ok; dead += r.gone;
   }
 }
-console.log(JSON.stringify({ today, candidates, sent, skipped, dead }));
+console.log(JSON.stringify({ today, candidates, sent, notesSent, skipped, dead }));
