@@ -4,7 +4,7 @@
   var CATS = ['سيارة', 'أكل', 'كافية', 'ملابس', 'تليفون', 'شحن رصيد', 'غير ذلك'];
   var BUCKETS = [['cash', 'كاش'], ['hand', 'نقدي'], ['insta', 'انستا']];
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
+  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', debtBucket: 'cash', screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -42,7 +42,7 @@
 
   // ---- data ----
   function dataKey(id) { return 'u:' + id + ':money'; }
-  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; return d; }
+  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; return d; }
   function setData(d) { write(dataKey(state.user.id), d); if (typeof syncPush === 'function') syncPush(); }
   function items() { return getData().items; }
   function typ(x) { return x && x.type === 'in' ? 'in' : 'out'; }
@@ -57,6 +57,40 @@
     var d = getData();
     d.items.unshift(Object.assign({ id: uid(), ts: Date.now(), upd: Date.now() }, row));
     setData(d);
+  }
+  function debts() { return getData().debts; }
+  function rem(x) { return Math.max(0, num(x.total) - num(x.paid)); }
+  function sideOf(x) { return x && x.side === 'them' ? 'them' : 'me'; }
+  function totalSide(side) { return debts().filter(function (x) { return sideOf(x) === side; }).reduce(function (t, x) { return t + rem(x); }, 0); }
+  function addDebt(row) {
+    var d = getData();
+    d.debts = d.debts || [];
+    d.debts.push(Object.assign({ id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), upd: Date.now() }, row));
+    setData(d);
+  }
+  function delDebt(id) {
+    var d = getData();
+    d.debts = (d.debts || []).filter(function (x) { return x.id !== id; });
+    d.tomb[id] = Date.now();
+    setData(d);
+  }
+  function settle(x) {
+    var d = getData();
+    var step = num(x.monthly) > 0 ? Math.min(num(x.monthly), rem(x)) : rem(x);
+    if (!(step > 0)) return 0;
+    var due = x.due || '';
+    (d.debts || []).forEach(function (y) {
+      if (y.id !== x.id) return;
+      y.paid = num(y.paid) + step; y.upd = Date.now();
+      if (num(y.monthly) > 0 && y.paid < num(y.total) && due) {
+        var dt = new Date(due + 'T12:00:00');
+        if (isFinite(dt.getTime())) { dt.setMonth(dt.getMonth() + 1); y.due = dn(dt.getTime()); }
+      }
+    });
+    // mirror into الخارج / الوارد so the two screens agree
+    d.items.unshift({ id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), upd: Date.now(), type: sideOf(x) === 'me' ? 'out' : 'in', amount: step, cat: sideOf(x) === 'me' ? 'التزامات' : 'وارد', bucket: state.debtBucket || 'cash', note: x.name });
+    setData(d);
+    return step;
   }
   function del(id) {
     var d = getData();
@@ -77,7 +111,14 @@
     }).then(function (r) { return r.json(); }).catch(function () { return null; });
   }
   function mergeState(a, b) {
-    var out = { items: [], tomb: {} }, seen = {};
+    var out = { items: [], debts: [], tomb: {} }, seen = {}, seenD = {};
+    [b, a].forEach(function (st) {
+      if (!st || typeof st !== 'object') return;
+      (Array.isArray(st.debts) ? st.debts : []).forEach(function (x) {
+        if (!x || !x.id || seenD[x.id]) return;
+        seenD[x.id] = 1; out.debts.push(x);
+      });
+    });
     [b, a].forEach(function (st) {
       if (!st || typeof st !== 'object') return;
       (Array.isArray(st.items) ? st.items : []).forEach(function (x) {
@@ -179,7 +220,7 @@
   }
 
   function appView() {
-    var tabs = [['out', 'الخارج'], ['bal', 'الرصيد'], ['in', 'الوارد'], ['log', 'السجل']];
+    var tabs = [['out', 'الخارج'], ['bal', 'الرصيد'], ['in', 'الوارد'], ['log', 'السجل'], ['debt', 'الالتزامات']];
     var head = '<div class="wrap"><div class="top"><h1>حسابي</h1><button class="out" id="logout">خروج</button></div>' +
       '<div class="tabs">' + tabs.map(function (t) { return '<button class="tab' + (state.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
     return head + body() + '</div>';
@@ -189,11 +230,13 @@
     if (state.tab === 'out') return outView();
     if (state.tab === 'bal') return balView();
     if (state.tab === 'in') return inView();
+    if (state.tab === 'debt') return debtView();
     return logView();
   }
 
   function bucketPick(id, val) {
-    return '<p class="ttl" style="font-size:14px;margin:10px 0 0;color:#0f6b3d">' + (id === 'out' ? 'مصروفة من' : 'داخلة في') + '</p><div class="buckets">' +
+    var lbl = id === 'out' ? 'مصروفة من' : id === 'debt' ? 'بتتسدد من' : 'داخلة في';
+    return '<p class="ttl" style="font-size:14px;margin:10px 0 0;color:#0f6b3d">' + lbl + '</p><div class="buckets">' +
       BUCKETS.map(function (b) { return '<button class="tab' + (val === b[0] ? ' on' : '') + '" data-bucket="' + id + ':' + b[0] + '">' + b[1] + '</button>'; }).join('') + '</div>';
   }
 
@@ -246,6 +289,45 @@
       '<p class="fine">' + esc(key) + '</p>' +
       '<p class="fine">الوارد: ' + money(si) + ' ج.م · الخارج: ' + money(so) + ' ج.م · الفرق: ' + money(si - so) + ' ج.م</p>' +
       (shown.length ? shown.map(rowHtml).join('') : '<p class="fine">مفيش حركة في الفترة دي</p>') + '</div>';
+  }
+
+  function debtView() {
+    var me = debts().filter(function (x) { return sideOf(x) === 'me'; }).sort(function (a, b) { return String(a.due || '9999').localeCompare(String(b.due || '9999')); });
+    var them = debts().filter(function (x) { return sideOf(x) === 'them'; }).sort(function (a, b) { return String(a.due || '9999').localeCompare(String(b.due || '9999')); });
+    function block(side, title, list, total) {
+      return '<p class="sidehead">' + title + '</p>' +
+        (list.length ? list.map(function (x) { return debtRow(x); }).join('') : '<p class="fine">مفيش حاجة مسجلة</p>') +
+        '<p class="sidetotal">إجمالي ' + title + ': ' + money(total) + ' ج.م</p>';
+    }
+    var form = '<div class="box"><p class="ttl">' + (state.debtSide === 'me' ? 'التزام عليّا' : 'فلوس ليّا') + '</p>' +
+      '<div class="buckets" style="grid-template-columns:repeat(2,1fr)">' +
+        '<button class="tab' + (state.debtSide === 'me' ? ' on' : '') + '" data-dside="me">عليّا</button>' +
+        '<button class="tab' + (state.debtSide === 'them' ? ' on' : '') + '" data-dside="them">ليّا</button></div>' +
+      field('الاسم أو الجهة', 'dname', state.dName, 'مثال: محمد / شركة') +
+      field('المبلغ الكلي', 'dtotal', state.dTotal, '0') +
+      field('المدفوع منه', 'dpaid', state.dPaid, '0') +
+      field('تاريخ الاستحقاق', 'ddue', state.dDue, '', 'date') +
+      field('القسط الشهري (اختياري)', 'dmonthly', state.dMonthly, '0') +
+      bucketPick('debt', state.debtBucket) +
+      (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
+      '<button class="btn" id="add-debt">ضيف الالتزام</button></div>';
+    return '<div class="card"><h2>الالتزامات والديون</h2>' +
+      block('me', 'عليّا', me, totalSide('me')) +
+      block('them', 'ليّا', them, totalSide('them')) +
+      '<p class="total">الصافي: ' + money(totalSide('them') - totalSide('me')) + ' ج.م</p>' +
+      form + '</div>';
+  }
+
+  function debtRow(x) {
+    var r = rem(x);
+    var side = sideOf(x);
+    var ctrl = state.delId === x.id
+      ? '<button class="tiny rowdel" data-del-confirm="' + esc(x.id) + '">تأكيد الحذف</button>'
+      : '<button class="tiny" data-del="' + esc(x.id) + '" aria-label="حذف">🗑️</button>';
+    return '<div class="row debt"><div class="rl"><b>' + esc(x.name) + '</b>' +
+      '<small>' + (x.due ? 'استحقاق ' + esc(x.due) : 'من غير تاريخ') + (num(x.monthly) > 0 ? ' · قسط ' + money(x.monthly) : '') + '</small>' +
+      '<small>الكلي ' + money(x.total) + ' · دفع ' + money(x.paid) + ' · الباقي ' + money(r) + ' ج.م</small></div>' +
+      (r > 0 ? '<button class="tiny settle" data-settle="' + esc(x.id) + '">' + (side === 'me' ? 'سدّدت' : 'استلمت') + '</button>' : '') + ctrl + '</div>';
   }
 
   function rowHtml(x) {
@@ -336,10 +418,35 @@
     document.querySelectorAll('[data-bucket]').forEach(function (b) {
       b.onclick = function () {
         var parts = b.getAttribute('data-bucket').split(':');
-        if (parts[0] === 'out') state.bucketOut = parts[1]; else state.bucketIn = parts[1];
+        if (parts[0] === 'out') state.bucketOut = parts[1];
+        else if (parts[0] === 'debt') state.debtBucket = parts[1];
+        else state.bucketIn = parts[1];
         render();
       };
     });
+    document.querySelectorAll('[data-dside]').forEach(function (b) { b.onclick = function () { state.debtSide = b.getAttribute('data-dside'); render(); }; });
+    document.querySelectorAll('[data-settle]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-settle');
+        var x = debts().filter(function (y) { return y.id === id; })[0];
+        if (x) settle(x);
+        render();
+      };
+    });
+    if ((el = document.getElementById('f-dname'))) el.oninput = function (e) { state.dName = e.target.value; };
+    if ((el = document.getElementById('f-dtotal'))) el.oninput = function (e) { state.dTotal = e.target.value; };
+    if ((el = document.getElementById('f-dpaid'))) el.oninput = function (e) { state.dPaid = e.target.value; };
+    if ((el = document.getElementById('f-ddue'))) el.onchange = function (e) { state.dDue = e.target.value; };
+    if ((el = document.getElementById('f-dmonthly'))) el.oninput = function (e) { state.dMonthly = e.target.value; };
+    if ((el = document.getElementById('add-debt'))) el.onclick = function () {
+      var nm = state.dName.trim(), total = num(state.dTotal), paid = num(state.dPaid);
+      if (!nm) return fail('اكتب الاسم أو الجهة');
+      if (!(total > 0)) return fail('اكتب المبلغ الكلي');
+      if (paid > total) return fail('المدفوع أكبر من الكلي');
+      addDebt({ side: state.debtSide, name: nm, total: total, paid: paid, due: state.dDue || '', monthly: num(state.dMonthly), note: '', ts: Date.now() });
+      state.dName = ''; state.dTotal = ''; state.dPaid = ''; state.dDue = ''; state.dMonthly = ''; state.err = '';
+      render();
+    };
     document.querySelectorAll('[data-view]').forEach(function (b) { b.onclick = function () { state.view = b.getAttribute('data-view'); render(); }; });
     document.querySelectorAll('[data-del]').forEach(function (b) {
       b.onclick = function () {
