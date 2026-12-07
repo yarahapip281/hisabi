@@ -469,6 +469,20 @@
       (shown.length ? shown.map(rowHtml).join('') : '<p class="fine">مفيش حركة في الفترة دي</p>') + '</div>';
   }
 
+  function notifBox(kind) {
+    var mem = kind === 'mem';
+    var head = mem ? 'تذكير التذكارات على التليفون' : 'تذكير الأقساط على التليفون';
+    var desc = mem
+      ? 'إشعار من التطبيق يوم ميعاد التذكار نفسه، وفيه اللي انت كتبته.'
+      : 'إشعار من التطبيق قبل القسط بـ5 أيام، وإشعار تاني يوم القسط نفسه.';
+    var body;
+    if (state.pushOn) body = '<p class="okline">التذكير شغال على التليفون ده ✓</p>';
+    else if (!pushSupported()) body = '<p class="fine">المتصفح ده مش بيدعم الإشعارات — افتح التطبيق من كروم على أندرويد.</p>';
+    else if (('Notification' in window) && Notification.permission === 'denied') body = '<p class="err">الإشعارات مقفولة للتطبيق ده — افتحها من إعدادات الكروم.</p>';
+    else body = '<p class="fine">لو سايبه مقفول، مش هيجيلك أي إشعار يوم الميعاد.</p><button class="btn" id="enable-push">فعّل التذكير</button>';
+    return '<div class="box notif"><p class="ttl">' + head + '</p><p class="fine">' + desc + '</p>' + body + '</div>';
+  }
+
   function memView() {
     var all = notes();
     var editing = state.editId ? all.filter(function (x) { return x.id === state.editId; })[0] : null;
@@ -480,7 +494,7 @@
       if (fa !== fb) return fa - fb;
       return fa ? (nb - na) : (na - nb);
     });
-    var html = '<div class="card"><h2>تذكار</h2>' +
+    var html = '<div class="card"><h2>تذكار</h2>' + notifBox('mem') +
       field('اكتب اللي عايز تفتكره', 'mtext', editing ? editing.text : state.mText, 'مثال: أروح للدكتور') +
       field('التاريخ', 'mdate', editing ? editing.date : (state.mDate || state.day), '', 'date') +
       (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
@@ -534,17 +548,7 @@
       bucketPick('debt', state.debtBucket) +
       (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
       '<button class="btn" id="add-debt">ضيف الالتزام</button></div>';
-    var notif = '<div class="box notif"><p class="ttl">تذكير الأقساط على التليفون</p>' +
-      '<p class="fine">إشعار من التطبيق قبل القسط بـ5 أيام، وإشعار تاني يوم القسط نفسه.</p>' +
-      (state.pushOn
-        ? '<p class="okline">التذكير شغال على التليفون ده ✓</p>'
-        : (!pushSupported()
-          ? '<p class="fine">المتصفح ده مش بيدعم الإشعارات — افتح التطبيق من كروم على أندرويد.</p>'
-          : (('Notification' in window) && Notification.permission === 'denied'
-            ? '<p class="err">الإشعارات مقفولة للتطبيق ده — افتحها من إعدادات الكروم.</p>'
-            : '<button class="btn" id="enable-push">فعّل التذكير</button>'))) +
-      '</div>';
-    return '<div class="card"><h2>الالتزامات والديون</h2>' + notif +
+    return '<div class="card"><h2>الالتزامات والديون</h2>' + notifBox('debt') +
       block('me', 'عليّا', me, totalSide('me')) +
       block('them', 'ليّا', them, totalSide('them')) +
       '<p class="total">الصافي: ' + money(totalSide('them') - totalSide('me')) + ' ج.م</p>' +
