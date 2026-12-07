@@ -372,7 +372,6 @@
   }
 
   function homeView() {
-    var buckets = [['cash', 'كاش'], ['insta', 'انستا'], ['hand', 'نقدي']];
     var t = today();
     var monthKey = t.slice(0, 7);
     var dayOut = tot(items().filter(function (x) { return dn(x.ts) === t && typ(x) === 'out'; }));
@@ -381,8 +380,7 @@
     var nd = debts().filter(function (x) { return rem(x) > 0; }).sort(dsort)[0];
     var nn = notes().filter(function (x) { var d = memDays(x); return d !== null && d >= 0; }).sort(function (a, b) { return memDays(a) - memDays(b); })[0];
     var h = '<div class="card"><h2>الرئيسية</h2>' +
-      '<button class="hometap" data-go="bal"><p class="intro">انت معاك</p><p class="bigtotal">' + money(balTotal()) + ' ج.م</p>' +
-      buckets.map(function (x) { return '<div class="balrow"><span>' + x[1] + '</span><b>' + money(balOf(x[0])) + ' ج.م</b></div>'; }).join('') + '</button>' +
+      '<p class="fine" style="margin:0 0 4px">النهارده ' + esc(t) + '</p>' +
       '<button class="homerow" data-go="out"><span>صرفت النهارده</span><b>' + money(dayOut) + ' ج.م</b></button>' +
       '<button class="homerow" data-go="in"><span>اللي داخل النهارده</span><b>' + money(dayIn) + ' ج.م</b></button>' +
       '<button class="homerow" data-go="log"><span>صرفت الشهر ده</span><b>' + money(monthOut) + ' ج.م</b></button>';
