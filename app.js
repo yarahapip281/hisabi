@@ -195,6 +195,38 @@
       body: JSON.stringify(body || {})
     }).then(function (r) { return r.json(); }).catch(function () { return null; });
   }
+
+  // ---- شريط حالة المزامنة ----
+  var SYNCBAR = (function () {
+    var el = null, hideT = null;
+    function ensure() {
+      if (el && document.body) return el;
+      if (!document.body) return null;
+      el = document.createElement('div'); el.id = 'hsyncbar';
+      el.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;font:600 12px/1.7 system-ui,"Segoe UI",Arial;text-align:center;padding:2px 6px;direction:rtl;display:none;color:#fff';
+      document.body.appendChild(el); return el;
+    }
+    function set(state, msg) {
+      var e = ensure(); if (!e) return;
+      clearTimeout(hideT);
+      if (state === 'ok') {
+        e.textContent = 'متزامن'; e.style.background = '#1a7f37'; e.style.display = 'block';
+        hideT = setTimeout(function () { e.style.display = 'none'; }, 3000); return;
+      }
+      e.textContent = msg || (state === 'off' ? 'مستني نت' : 'فشل الرفع');
+      e.style.background = state === 'off' ? '#9a6700' : '#b42318';
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = 'جرّب تاني';
+      b.style.cssText = 'margin-inline-start:8px;font:600 11px system-ui;border:0;border-radius:6px;padding:2px 8px;background:rgba(255,255,255,.9);color:#111';
+      b.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); if (navigator.onLine) { try { syncPull(); } catch (e2) {} } else { set('off', 'مستني نت'); } };
+      e.appendChild(b); e.style.display = 'block';
+    }
+    window.addEventListener('offline', function () { set('off', 'مستني نت'); });
+    window.addEventListener('online', function () { set('off', 'بيحاول يرفع'); });
+    document.addEventListener('DOMContentLoaded', function () { if (!navigator.onLine) set('off', 'مستني نت'); });
+    if (!navigator.onLine) set('off', 'مستني نت');
+    return { set: set };
+  })();
+
   function mergeState(a, b) {
     var out = { items: [], debts: [], notes: [], tomb: {} }, seen = {}, seenD = {}, seenN = {};
     [b, a].forEach(function (st) {
@@ -227,13 +259,17 @@
     if (!state.user || !state.user.remote) return;
     clearTimeout(pushTimer);
     pushTimer = setTimeout(function () {
-      rpc('hs_push', { p_user_id: state.user.remote, p_hash: state.user.hash, p_data: getData() });
+      rpc('hs_push', { p_user_id: state.user.remote, p_hash: state.user.hash, p_data: getData() })
+        .then(function (res) {
+          if (!res || res.ok === false) SYNCBAR.set('err', 'فشل الرفع — ' + String((res && res.error) || 'مردّش'));
+          else SYNCBAR.set('ok', 'متزامن');
+        });
     }, 1200);
   }
   function syncPull() {
     if (!state.user || !state.user.remote) return Promise.resolve(0);
     return rpc('hs_pull', { p_user_id: state.user.remote, p_hash: state.user.hash }).then(function (res) {
-      if (!res || !res.ok) return 0;
+      if (!res || !res.ok) { SYNCBAR.set('err', 'فشل السحب — ' + String((res && res.error) || 'مردّش')); return 0; }
       var merged = mergeState(getData(), res.data);
       setData(merged);
       return merged.items.length;
