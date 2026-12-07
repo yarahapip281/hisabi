@@ -128,6 +128,7 @@
       Object.keys(st.tomb || {}).forEach(function (k) { out.tomb[k] = Math.max(out.tomb[k] || 0, st.tomb[k] || 0); });
     });
     out.items = out.items.filter(function (x) { return !(out.tomb[x.id] && out.tomb[x.id] >= (x.upd || 0)); });
+    out.debts = out.debts.filter(function (x) { return !(out.tomb[x.id] && out.tomb[x.id] >= (x.upd || 0)); });
     out.items.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
     return out;
   }
@@ -322,8 +323,8 @@
     var r = rem(x);
     var side = sideOf(x);
     var ctrl = state.delId === x.id
-      ? '<button class="tiny rowdel" data-del-confirm="' + esc(x.id) + '">تأكيد الحذف</button>'
-      : '<button class="tiny" data-del="' + esc(x.id) + '" aria-label="حذف">🗑️</button>';
+      ? '<button class="tiny rowdel" data-ddel-confirm="' + esc(x.id) + '">تأكيد الحذف</button>'
+      : '<button class="tiny" data-ddel="' + esc(x.id) + '" aria-label="حذف">🗑️</button>';
     return '<div class="row debt"><div class="rl"><b>' + esc(x.name) + '</b>' +
       '<small>' + (x.due ? 'استحقاق ' + esc(x.due) : 'من غير تاريخ') + (num(x.monthly) > 0 ? ' · قسط ' + money(x.monthly) : '') + '</small>' +
       '<small>الكلي ' + money(x.total) + ' · دفع ' + money(x.paid) + ' · الباقي ' + money(r) + ' ج.م</small></div>' +
@@ -455,6 +456,17 @@
         render();
         setTimeout(function () { if (state.delId === id) { state.delId = ''; render(); } }, 5000);
       };
+    });
+    document.querySelectorAll('[data-ddel]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-ddel');
+        state.delId = id;
+        render();
+        setTimeout(function () { if (state.delId === id) { state.delId = ''; render(); } }, 5000);
+      };
+    });
+    document.querySelectorAll('[data-ddel-confirm]').forEach(function (b) {
+      b.onclick = function () { delDebt(b.getAttribute('data-ddel-confirm')); state.delId = ''; render(); };
     });
     document.querySelectorAll('[data-del-confirm]').forEach(function (b) {
       b.onclick = function () { del(b.getAttribute('data-del-confirm')); state.delId = ''; render(); };
