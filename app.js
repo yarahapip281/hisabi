@@ -6,7 +6,7 @@
   var VAPID = 'BLecuCnbzrWnhxPgY19dd4QqJ2VCAdCUwTLprVsWb76XPtTIOwvQ1wKDF6uLHUs6UAmMC_tY6EXEb9MxdDr_wwM';
   var SWFILE = 'sw.js';
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'home', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', mLead: '5', editId: '', debtBucket: 'cash', dDom: '', dCount: '', dLead: '5', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
+  var state = { user: null, tab: 'home', cat: '', catOpen: false, shareMsg: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', mLead: '5', editId: '', debtBucket: 'cash', dDom: '', dCount: '', dLead: '5', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -348,7 +348,10 @@
       ['debt', 'الالتزامات', ico('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3 11h18"/>')],
       ['mem', 'تذكار', ico('<path d="M6 4h12v16l-6-4-6 4z"/>')]
     ];
-    var head = '<div class="wrap"><div class="top"><h1>حسابي</h1><button class="out" id="logout">خروج</button></div>';
+    var head = '<div class="wrap"><div class="top"><h1>حسابي</h1><div class="topbtns">' +
+      '<button class="out share" id="share">مشاركة</button>' +
+      '<button class="out" id="logout">تسجيل خروج</button></div></div>' +
+      (state.shareMsg ? '<p class="sharemsg">' + esc(state.shareMsg) + '</p>' : '');
     var nav = '<nav class="bottomnav">' + tabs.map(function (t) {
       return '<button class="navbtn' + (state.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '" aria-label="' + t[1] + '">' +
         '<span class="navic">' + t[2] + '</span><span class="navtx">' + t[1] + '</span></button>';
@@ -408,16 +411,18 @@
 
   function outView() {
     var daySum = tot(items().filter(function (x) { return dn(x.ts) === state.day && typ(x) === 'out'; }));
-    var html = '<div class="card"><h2>الخارج</h2><div class="cats">' +
-      CATS.map(function (c) { return '<button class="cat' + (state.cat === c ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>';
-    if (state.cat) {
-      html += '<div class="box"><p class="ttl">' + esc(state.cat) + '</p>' +
-        field('المبلغ', 'amount', state.amount, '0') + bucketPick('out', state.bucketOut) +
-        field(state.cat === 'غير ذلك' ? 'صرفت في إيه' : 'ملاحظة (اختياري)', 'note', state.note, state.cat === 'غير ذلك' ? 'مثال: حاجة للبيت' : 'اختياري') +
-        (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
-        '<button class="btn" id="add-out">سجل الصرف</button></div>';
-    }
-    html += '<p class="fine">صرفت في ' + esc(state.day) + ': ' + money(daySum) + ' ج.م</p></div>';
+    var html = '<div class="card"><h2>الخارج</h2>' +
+      '<div class="box"><p class="ttl">صرفت كام؟</p>' +
+      field('المبلغ', 'amount', state.amount, '0') + bucketPick('out', state.bucketOut) +
+      field(state.cat === 'غير ذلك' ? 'صرفت في إيه' : 'ملاحظة (اختياري)', 'note', state.note, state.cat === 'غير ذلك' ? 'مثال: حاجة للبيت' : 'اختياري') +
+      (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
+      '<button class="btn" id="add-out">سجل الصرف</button></div>' +
+      '<div class="catsbox">' +
+        '<button class="catshead" id="toggle-cats"><span>صرفت في أي؟ <small>(اختياري)</small></span><b>' + (state.cat ? esc(state.cat) : 'اختار') + ' ▾</b></button>' +
+        (state.catOpen ? '<div class="cats">' +
+          CATS.map(function (c) { return '<button class="cat' + (state.cat === c ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' : '') +
+      '</div>' +
+      '<p class="fine">صرفت في ' + esc(state.day) + ': ' + money(daySum) + ' ج.م</p></div>';
     return html;
   }
 
@@ -675,7 +680,9 @@
     var el;
     document.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { state.tab = b.getAttribute('data-tab'); state.err = ''; render(); }; });
     document.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { state.tab = b.getAttribute('data-go'); state.err = ''; render(); window.scrollTo(0, 0); }; });
-    document.querySelectorAll('[data-cat]').forEach(function (b) { b.onclick = function () { var c = b.getAttribute('data-cat'); state.cat = state.cat === c ? '' : c; state.err = ''; render(); }; });
+    document.querySelectorAll('[data-cat]').forEach(function (b) { b.onclick = function () { var c = b.getAttribute('data-cat'); state.cat = state.cat === c ? '' : c; state.catOpen = true; state.err = ''; render(); }; });
+    if ((el = document.getElementById('toggle-cats'))) el.onclick = function () { state.catOpen = !state.catOpen; render(); };
+    if ((el = document.getElementById('share'))) el.onclick = function () { shareApp(); };
     document.querySelectorAll('[data-bucket]').forEach(function (b) {
       b.onclick = function () {
         var parts = b.getAttribute('data-bucket').split(':');
@@ -839,6 +846,52 @@
       state.incAmount = ''; state.incNote = ''; state.err = '';
       render();
     };
+  }
+
+  function appUrl() {
+    if (/^https?:/.test(location.protocol)) return location.origin + location.pathname;
+    return 'https://yarahapip281.github.io/hisabi/';
+  }
+
+  function shareApp() {
+    var url = appUrl();
+    var text = 'حسابي — برنامج لتنظيم المصاري والالتزامات والمواعيد. افتحه من الرابط ده:';
+    if (navigator.share) {
+      try {
+        navigator.share({ title: 'حسابي', text: text, url: url }).catch(function () {});
+        return;
+      } catch (e) {}
+    }
+    copyText(url + '\n' + text);
+  }
+
+  function copyText(txt) {
+    var done = function () {
+      state.shareMsg = 'الرابط اتنسخ — ابعته لأي حد على واتساب أو غيره';
+      render();
+      setTimeout(function () { if (state.shareMsg) { state.shareMsg = ''; render(); } }, 4000);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done, function () { legacyCopy(txt, done); });
+      return;
+    }
+    legacyCopy(txt, done);
+  }
+
+  function legacyCopy(txt, done) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      done();
+    } catch (e) {
+      alert(txt);
+    }
   }
 
   function boot() {
