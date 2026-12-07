@@ -4,7 +4,7 @@
   var CATS = ['سيارة', 'أكل', 'كافية', 'ملابس', 'تليفون', 'شحن رصيد', 'غير ذلك'];
   var BUCKETS = [['cash', 'كاش'], ['hand', 'نقدي'], ['insta', 'انستا']];
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', debtBucket: 'cash', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
+  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', debtBucket: 'cash', dDom: '', dCount: '', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -68,6 +68,43 @@
   }
   function debts() { return getData().debts; }
   function rem(x) { return Math.max(0, num(x.total) - num(x.paid)); }
+  function domOf(x) { var d = num(x.dom); return d >= 1 && d <= 28 ? d : 0; }
+  function addMonths(d, n, dom) {
+    var y = d.getFullYear(), m = d.getMonth() + n, day = dom || d.getDate();
+    var t = new Date(y, m, 1);
+    var last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+    t.setDate(Math.min(day, last));
+    t.setHours(0, 0, 0, 0);
+    return t;
+  }
+  function nextDue(x) {
+    var t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    var dom = domOf(x);
+    var d = null;
+    if (x.due) { var t = new Date(x.due + 'T12:00:00'); if (isFinite(t.getTime())) { d = t; d.setHours(0, 0, 0, 0); } }
+    if (!d) { if (!dom) return null; d = new Date(t0.getTime()); d.setDate(dom); d.setHours(0, 0, 0, 0); }
+    var guard = 0;
+    while (d < t0 && guard++ < 400) d = addMonths(d, 1, dom);
+    return d;
+  }
+  function dueInfo(x) {
+    var d = nextDue(x); if (!d) return null;
+    var t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    var days = Math.round((d.getTime() - t0.getTime()) / 86400000);
+    return { date: dn(d.getTime()), days: days, soon: days <= 5 };
+  }
+  function instLeft(x) {
+    var c = num(x.count);
+    if (c > 0) return Math.max(0, c - num(x.paidCount || 0));
+    var m = num(x.monthly);
+    return m > 0 ? Math.ceil(rem(x) / m) : 0;
+  }
+  function daysTxt(n) {
+    if (n === 0) return 'القسط النهارده';
+    if (n === 1) return 'باقي يوم واحد على القسط';
+    if (n === 2) return 'باقي يومين على القسط';
+    return 'باقي ' + n + ' أيام على القسط';
+  }
   function sideOf(x) { return x && x.side === 'them' ? 'them' : 'me'; }
   function totalSide(side) { return debts().filter(function (x) { return sideOf(x) === side; }).reduce(function (t, x) { return t + rem(x); }, 0); }
   function addDebt(row) {
@@ -90,9 +127,11 @@
     (d.debts || []).forEach(function (y) {
       if (y.id !== x.id) return;
       y.paid = num(y.paid) + step; y.upd = Date.now();
-      if (num(y.monthly) > 0 && y.paid < num(y.total) && due) {
-        var dt = new Date(due + 'T12:00:00');
-        if (isFinite(dt.getTime())) { dt.setMonth(dt.getMonth() + 1); y.due = dn(dt.getTime()); }
+      if (num(y.count) > 0) y.paidCount = num(y.paidCount || 0) + 1;
+      if (num(y.monthly) > 0 && y.paid < num(y.total)) {
+        var base = nextDue(y);
+        if (!base && due) { var d0 = new Date(due + 'T12:00:00'); if (isFinite(d0.getTime())) base = d0; }
+        if (base) y.due = dn(addMonths(base, 1, domOf(y)).getTime());
       }
     });
     // mirror into الخارج / الوارد so the two screens agree
@@ -314,9 +353,17 @@
       (shown.length ? shown.map(rowHtml).join('') : '<p class="fine">مفيش حركة في الفترة دي</p>') + '</div>';
   }
 
+  function dsort(a, b) {
+    var ia = dueInfo(a), ib = dueInfo(b);
+    var sa = ia && ia.soon ? 0 : 1, sb = ib && ib.soon ? 0 : 1;
+    if (sa !== sb) return sa - sb;
+    var da = ia ? ia.days : 99999, db = ib ? ib.days : 99999;
+    return da - db;
+  }
+
   function debtView() {
-    var me = debts().filter(function (x) { return sideOf(x) === 'me'; }).sort(function (a, b) { return String(a.due || '9999').localeCompare(String(b.due || '9999')); });
-    var them = debts().filter(function (x) { return sideOf(x) === 'them'; }).sort(function (a, b) { return String(a.due || '9999').localeCompare(String(b.due || '9999')); });
+    var me = debts().filter(function (x) { return sideOf(x) === 'me'; }).sort(dsort);
+    var them = debts().filter(function (x) { return sideOf(x) === 'them'; }).sort(dsort);
     function block(side, title, list, total) {
       return '<p class="sidehead">' + title + '</p>' +
         (list.length ? list.map(function (x) { return debtRow(x); }).join('') : '<p class="fine">مفيش حاجة مسجلة</p>') +
@@ -331,6 +378,8 @@
       field('المدفوع منه', 'dpaid', state.dPaid, '0') +
       field('تاريخ الاستحقاق', 'ddue', state.dDue, '', 'date') +
       field('القسط الشهري (اختياري)', 'dmonthly', state.dMonthly, '0') +
+      field('عدد الأقساط (اختياري)', 'dcount', state.dCount, 'مثال: 10') +
+      field('يوم الاستحقاق في الشهر (1-28)', 'ddom', state.dDom, 'مثال: 20', 'tel', 'numeric') +
       bucketPick('debt', state.debtBucket) +
       (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
       '<button class="btn" id="add-debt">ضيف الالتزام</button></div>';
@@ -347,8 +396,21 @@
     var ctrl = state.delId === x.id
       ? '<button class="tiny rowdel" data-ddel-confirm="' + esc(x.id) + '">تأكيد الحذف</button>'
       : '<button class="tiny" data-ddel="' + esc(x.id) + '" aria-label="حذف">🗑️</button>';
-    return '<div class="row debt"><div class="rl"><b>' + esc(x.name) + '</b>' +
-      '<small>' + (x.due ? 'استحقاق ' + esc(x.due) : 'من غير تاريخ') + (num(x.monthly) > 0 ? ' · قسط ' + money(x.monthly) : '') + '</small>' +
+    var dom = domOf(x), info = dueInfo(x), left = instLeft(x);
+    var line2 = '';
+    if (r > 0) {
+      if (num(x.monthly) > 0) {
+        line2 = 'القسط ' + money(x.monthly) + (dom ? ' · يوم ' + dom + ' من كل شهر' : '') + (left > 0 ? ' · فاضل ' + left + (left === 1 ? ' قسط' : ' أقساط') : '');
+      } else if (dom) {
+        line2 = 'يوم ' + dom + ' من كل شهر';
+      }
+    }
+    var line3 = '';
+    if (r > 0 && info && num(x.monthly) > 0) line3 = daysTxt(info.days) + ' · يوم ' + esc(info.date);
+    else if (x.due) line3 = 'استحقاق ' + esc(x.due);
+    return '<div class="row debt"><div class="rl"><b>' + esc(x.name) + (info && info.soon && r > 0 ? ' <span class="soon">مستحق قريب</span>' : '') + '</b>' +
+      (line2 ? '<small>' + esc(line2) + '</small>' : '') +
+      (line3 ? '<small>' + line3 + '</small>' : '<small>من غير تاريخ</small>') +
       '<small>الكلي ' + money(x.total) + ' · دفع ' + money(x.paid) + ' · الباقي ' + money(r) + ' ج.م</small></div>' +
       (r > 0 ? '<button class="tiny settle" data-settle="' + esc(x.id) + '">' + (side === 'me' ? 'سدّدت' : 'استلمت') + '</button>' : '') + ctrl + '</div>';
   }
@@ -470,13 +532,19 @@
     if ((el = document.getElementById('f-dpaid'))) el.oninput = function (e) { state.dPaid = e.target.value; };
     if ((el = document.getElementById('f-ddue'))) el.onchange = function (e) { state.dDue = e.target.value; };
     if ((el = document.getElementById('f-dmonthly'))) el.oninput = function (e) { state.dMonthly = e.target.value; };
+    if ((el = document.getElementById('f-dcount'))) el.oninput = function (e) { state.dCount = e.target.value; };
+    if ((el = document.getElementById('f-ddom'))) el.oninput = function (e) { state.dDom = e.target.value; };
     if ((el = document.getElementById('add-debt'))) el.onclick = function () {
       var nm = state.dName.trim(), total = num(state.dTotal), paid = num(state.dPaid);
       if (!nm) return fail('اكتب الاسم أو الجهة');
       if (!(total > 0)) return fail('اكتب المبلغ الكلي');
       if (paid > total) return fail('المدفوع أكبر من الكلي');
-      addDebt({ side: state.debtSide, name: nm, total: total, paid: paid, due: state.dDue || '', monthly: num(state.dMonthly), note: '', ts: Date.now() });
-      state.dName = ''; state.dTotal = ''; state.dPaid = ''; state.dDue = ''; state.dMonthly = ''; state.err = '';
+      var dom = state.dDom.trim() === '' ? 0 : num(state.dDom);
+      if (dom !== 0 && (dom < 1 || dom > 28 || Math.round(dom) !== dom)) return fail('يوم الاستحقاق لازم يكون من 1 لـ 28');
+      var cnt = state.dCount.trim() === '' ? 0 : num(state.dCount);
+      if (cnt !== 0 && (cnt < 1 || Math.round(cnt) !== cnt)) return fail('عدد الأقساط لازم يكون رقم صحيح 1 أو أكتر');
+      addDebt({ side: state.debtSide, name: nm, total: total, paid: paid, due: state.dDue || '', monthly: num(state.dMonthly), dom: dom, count: cnt, paidCount: 0, note: '', ts: Date.now() });
+      state.dName = ''; state.dTotal = ''; state.dPaid = ''; state.dDue = ''; state.dMonthly = ''; state.dDom = ''; state.dCount = ''; state.err = '';
       render();
     };
     document.querySelectorAll('[data-view]').forEach(function (b) { b.onclick = function () { state.view = b.getAttribute('data-view'); render(); }; });
