@@ -378,7 +378,12 @@
     var dayIn = tot(items().filter(function (x) { return dn(x.ts) === t && typ(x) === 'in'; }));
     var monthOut = tot(items().filter(function (x) { return dn(x.ts).slice(0, 7) === monthKey && typ(x) === 'out'; }));
     var nd = debts().filter(function (x) { return rem(x) > 0; }).sort(dsort)[0];
-    var nn = notes().filter(function (x) { var d = memDays(x); return d !== null && d >= 0; }).sort(function (a, b) { return memDays(a) - memDays(b); })[0];
+    var upcoming = notes().filter(function (x) { var d = memDays(x); return d !== null && d >= 0; }).sort(function (a, b) { return memDays(a) - memDays(b); });
+    var nn = upcoming[0];
+    if (!nn) {
+      var past = notes().filter(function (x) { var d = memDays(x); return d !== null && d < 0; }).sort(function (a, b) { return memDays(b) - memDays(a); });
+      nn = past[0];
+    }
     var h = '<div class="card"><h2>الرئيسية</h2>' +
       '<p class="fine" style="margin:0 0 4px">النهارده ' + esc(t) + '</p>' +
       '<button class="homerow" data-go="out"><span>صرفت النهارده</span><b>' + money(dayOut) + ' ج.م</b></button>' +
