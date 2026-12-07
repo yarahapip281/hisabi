@@ -3,8 +3,10 @@
   var P = 'hisabi:';
   var CATS = ['سيارة', 'أكل', 'كافية', 'ملابس', 'تليفون', 'شحن رصيد', 'غير ذلك'];
   var BUCKETS = [['cash', 'كاش'], ['hand', 'نقدي'], ['insta', 'انستا']];
+  var VAPID = 'BLecuCnbzrWnhxPgY19dd4QqJ2VCAdCUwTLprVsWb76XPtTIOwvQ1wKDF6uLHUs6UAmMC_tY6EXEb9MxdDr_wwM';
+  var SWFILE = 'sw.js';
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', debtBucket: 'cash', dDom: '', dCount: '', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
+  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, debtBucket: 'cash', dDom: '', dCount: '', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -230,6 +232,32 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 
+  // ---- push reminders (the app's own notifications) ----
+  function urlB64(b) {
+    var pad = '='.repeat((4 - b.length % 4) % 4);
+    var s = (b + pad).replace(/-/g, '+').replace(/_/g, '/');
+    var raw = atob(s), out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function pushSupported() { return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window); }
+  function pushSave(sub) {
+    if (!state.user || !state.user.remote || !sub) return Promise.resolve(null);
+    var j = sub.toJSON ? sub.toJSON() : { endpoint: sub.endpoint, keys: sub.keys || {} };
+    var k = j.keys || {};
+    return rpc('hs_push_save', { p_user_id: state.user.remote, p_hash: state.user.hash, p_endpoint: j.endpoint, p_p256dh: k.p256dh || '', p_auth: k.auth || '' });
+  }
+  function pushQuiet() {
+    if (!pushSupported() || Notification.permission !== 'granted') return Promise.resolve(false);
+    return navigator.serviceWorker.ready.then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (sub) {
+        if (!sub) return false;
+        state.pushOn = true;
+        return pushSave(sub).then(function () { return true; });
+      });
+    }).catch(function () { return false; });
+  }
+
   // ---- rendering ----
   function render() {
     if (!state.user) { root.innerHTML = authView(); bindAuth(); return; }
@@ -383,7 +411,17 @@
       bucketPick('debt', state.debtBucket) +
       (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
       '<button class="btn" id="add-debt">ضيف الالتزام</button></div>';
-    return '<div class="card"><h2>الالتزامات والديون</h2>' +
+    var notif = '<div class="box notif"><p class="ttl">تذكير الأقساط على التليفون</p>' +
+      '<p class="fine">إشعار من التطبيق قبل القسط بـ5 أيام، وإشعار تاني يوم القسط نفسه.</p>' +
+      (state.pushOn
+        ? '<p class="okline">التذكير شغال على التليفون ده ✓</p>'
+        : (!pushSupported()
+          ? '<p class="fine">المتصفح ده مش بيدعم الإشعارات — افتح التطبيق من كروم على أندرويد.</p>'
+          : (('Notification' in window) && Notification.permission === 'denied'
+            ? '<p class="err">الإشعارات مقفولة للتطبيق ده — افتحها من إعدادات الكروم.</p>'
+            : '<button class="btn" id="enable-push">فعّل التذكير</button>'))) +
+      '</div>';
+    return '<div class="card"><h2>الالتزامات والديون</h2>' + notif +
       block('me', 'عليّا', me, totalSide('me')) +
       block('them', 'ليّا', them, totalSide('them')) +
       '<p class="total">الصافي: ' + money(totalSide('them') - totalSide('me')) + ' ج.م</p>' +
@@ -527,6 +565,21 @@
         render();
       };
     });
+    if ((el = document.getElementById('enable-push'))) el.onclick = function () {
+      if (!pushSupported()) return fail('المتصفح ده مش بيدعم الإشعارات — افتح التطبيق من كروم على أندرويد');
+      Notification.requestPermission().then(function (perm) {
+        if (perm !== 'granted') { fail(perm === 'denied' ? 'الإشعارات مقفولة للتطبيق ده — افتحها من إعدادات الكروم' : 'لازم توافق على الإشعارات عشان التذكير يشتغل'); return; }
+        return navigator.serviceWorker.ready.then(function (reg) {
+          return reg.pushManager.getSubscription().then(function (sub) {
+            if (sub) return sub;
+            return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(VAPID) });
+          });
+        }).then(function (sub) { state.pushOn = true; return pushSave(sub); }).then(function (r) {
+          if (r && r.ok === false) { state.pushOn = false; fail('مش عارف أسجل التذكير — جرب تاني'); return; }
+          state.err = ''; render();
+        });
+      }).catch(function () { state.pushOn = false; fail('مش عارف أفعل الإشعارات على الجهاز ده'); });
+    };
     if ((el = document.getElementById('f-dname'))) el.oninput = function (e) { state.dName = e.target.value; };
     if ((el = document.getElementById('f-dtotal'))) el.oninput = function (e) { state.dTotal = e.target.value; };
     if ((el = document.getElementById('f-dpaid'))) el.oninput = function (e) { state.dPaid = e.target.value; };
@@ -619,7 +672,7 @@
       if (u) state.user = u;
     }
     render();
-    if (state.user && state.user.remote) syncPull().then(function () { render(); });
+    if (state.user && state.user.remote) syncPull().then(function () { return pushQuiet(); }).then(function () { render(); });
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   }
   boot();

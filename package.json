@@ -1,0 +1,9 @@
+{
+  "name": "hisabi",
+  "private": true,
+  "type": "module",
+  "description": "حسابي — تذكير الأقساط اليومي",
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}
