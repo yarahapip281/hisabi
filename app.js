@@ -4,7 +4,7 @@
   var CATS = ['سيارة', 'أكل', 'كافية', 'ملابس', 'تليفون', 'شحن رصيد', 'غير ذلك'];
   var BUCKETS = [['cash', 'كاش'], ['hand', 'نقدي'], ['insta', 'انستا']];
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', screen: 'auto', setupName: '', setupUser: '', setupPass: '', loginUser: '', loginPass: '' };
+  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', screen: 'auto', setupName: '', setupPhone: '', setupPass: '', loginPhone: '', loginPass: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -21,12 +21,19 @@
   function hash(pass, salt) { return btoa(unescape(encodeURIComponent(salt + '::' + pass + '::hisabi'))).replace(/=+$/, ''); }
   function session() { return read('session', null); }
   function setSession(v) { write('session', v); }
-  function passOk(p) { var s = String(p || ''); return s.length === 4 || s.length === 6; }
+  function phone(v) {
+    var d = String(v || '').replace(/[^0-9]/g, '');
+    if (d.indexOf('0020') === 0) d = d.slice(4);
+    else if (d.indexOf('20') === 0 && d.length === 12) d = d.slice(2);
+    if (d.length === 10 && d.charAt(0) === '1') d = '0' + d;
+    return /^01[0125][0-9]{8}$/.test(d) ? d : '';
+  }
+  function passOk(p) { var s = String(p || ''); return /^[0-9]{4}$|^[0-9]{6}$/.test(s); }
 
   // ---- data ----
   function dataKey(id) { return 'u:' + id + ':money'; }
   function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; return d; }
-  function setData(d) { write(dataKey(state.user.id), d); }
+  function setData(d) { write(dataKey(state.user.id), d); if (typeof syncPush === 'function') syncPush(); }
   function items() { return getData().items; }
   function typ(x) { return x && x.type === 'in' ? 'in' : 'out'; }
   function bkey(x) { return x && (x.bucket === 'hand' || x.bucket === 'insta') ? x.bucket : 'cash'; }
@@ -46,6 +53,49 @@
     d.items = d.items.filter(function (x) { return x.id !== id; });
     d.tomb[id] = Date.now();
     setData(d);
+  }
+
+
+  // ---- own sync (own tables in the مشاويري Supabase project, its own namespace) ----
+  var RPC = 'https://fmamnoxechwaefacbzjr.supabase.co/rest/v1/rpc';
+  var KEY = 'sb_publishable_96j6eB6tf8nUp5TJMBTuMg_5xdCWPzR';
+  function rpc(name, body) {
+    return fetch(RPC + '/' + name, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + KEY },
+      body: JSON.stringify(body || {})
+    }).then(function (r) { return r.json(); }).catch(function () { return null; });
+  }
+  function mergeState(a, b) {
+    var out = { items: [], tomb: {} }, seen = {};
+    [b, a].forEach(function (st) {
+      if (!st || typeof st !== 'object') return;
+      (Array.isArray(st.items) ? st.items : []).forEach(function (x) {
+        if (!x || !x.id || seen[x.id]) return;
+        seen[x.id] = 1; out.items.push(x);
+      });
+      Object.keys(st.tomb || {}).forEach(function (k) { out.tomb[k] = Math.max(out.tomb[k] || 0, st.tomb[k] || 0); });
+    });
+    out.items = out.items.filter(function (x) { return !(out.tomb[x.id] && out.tomb[x.id] >= (x.upd || 0)); });
+    out.items.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
+    return out;
+  }
+  var pushTimer = null;
+  function syncPush() {
+    if (!state.user || !state.user.remote) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(function () {
+      rpc('hs_push', { p_user_id: state.user.remote, p_hash: state.user.hash, p_data: getData() });
+    }, 1200);
+  }
+  function syncPull() {
+    if (!state.user || !state.user.remote) return Promise.resolve(0);
+    return rpc('hs_pull', { p_user_id: state.user.remote, p_hash: state.user.hash }).then(function (res) {
+      if (!res || !res.ok) return 0;
+      var merged = mergeState(getData(), res.data);
+      setData(merged);
+      return merged.items.length;
+    });
   }
 
   // ---- one-time move of the مشاويري مصاري entries (same origin) ----
@@ -88,24 +138,26 @@
 
   function authView() {
     var us = users();
-    var setup = us.length === 0;
+    var setup = us.length === 0 && state.mode !== 'login';
     if (setup) {
       return '<div class="wrap"><h1>حسابي</h1><div class="card"><h2>أول مرة — اعمل حسابك</h2>' +
-        field('الاسم', 'name', state.setupName, 'اسمك') +
-        field('اليوزر (إنجليزي أو أرقام)', 'user', state.setupUser, 'مثال: osama') +
-        field('الباسورد (4 أو 6 حروف/أرقام)', 'pass', state.setupPass, '4 أو 6') +
+        field('رقم التليفون', 'user', state.setupPhone, '01xxxxxxxxx', 'tel', 'tel') +
+        field('الاسم (اختياري)', 'name', state.setupName, 'اسمك') +
+        field('الباسورد (4 أو 6 أرقام)', 'pass', state.setupPass, '4 أو 6', 'tel', 'numeric') +
         (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
         '<button class="btn" id="do-setup">اعمل الحساب</button>' +
-        '<p class="fine">بعد كده مفيش حد يعمل حساب غيرك.</p></div></div>';
+        '<p class="fine">كل حساب بيشوف بياناته هو بس — مفيش حد بيشوف بيانات حد.</p>' +
+        '<button class="tiny" id="to-login" style="width:100%;margin-top:8px">عندي حساب بالفعل</button></div></div>';
     }
     return '<div class="wrap"><h1>حسابي</h1><div class="card"><h2>تسجيل الدخول</h2>' +
-      field('اليوزر', 'luser', state.loginUser, 'اليوزر') +
-      field('الباسورد', 'lpass', state.loginPass, 'الباسورد', 'password') +
+      field('رقم التليفون', 'luser', state.loginPhone, '01xxxxxxxxx', 'tel', 'tel') +
+      field('الباسورد', 'lpass', state.loginPass, '4 أو 6', 'password', 'numeric') +
       (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
-      '<button class="btn" id="do-login">دخول</button></div></div>';
+      '<button class="btn" id="do-login">دخول</button>' +
+      '<button class="tiny" id="to-setup" style="width:100%;margin-top:8px">مستخدم جديد</button>' + '</div></div>';
   }
 
-  function field(label, id, val, ph, type) {
+  function field(label, id, val, ph, type, mode) {
     return '<label class="field"><span>' + esc(label) + '</span><input id="f-' + id + '" type="' + (type || 'text') + '" value="' + esc(val) + '" placeholder="' + esc(ph || '') + '"></label>';
   }
 
@@ -192,33 +244,66 @@
   function bindAuth() {
     var el;
     if ((el = document.getElementById('f-name'))) el.oninput = function (e) { state.setupName = e.target.value; };
-    if ((el = document.getElementById('f-user'))) el.oninput = function (e) { state.setupUser = e.target.value; };
+    if ((el = document.getElementById('f-user'))) el.oninput = function (e) { state.setupPhone = e.target.value; };
     if ((el = document.getElementById('f-pass'))) el.oninput = function (e) { state.setupPass = e.target.value; };
-    if ((el = document.getElementById('f-luser'))) el.oninput = function (e) { state.loginUser = e.target.value; };
+    if ((el = document.getElementById('f-luser'))) el.oninput = function (e) { state.loginPhone = e.target.value; };
     if ((el = document.getElementById('f-lpass'))) el.oninput = function (e) { state.loginPass = e.target.value; };
     var s = document.getElementById('do-setup');
     if (s) s.onclick = function () {
-      var name = state.setupName.trim(), u = state.setupUser.trim().toLowerCase().replace(/[^a-z0-9_.]/g, ''), p = state.setupPass;
-      if (!name) return fail('اكتب اسمك');
-      if (u.length < 3) return fail('اليوزر 3 حروف إنجليزي أو أرقام على الأقل');
-      if (users().some(function (x) { return x.username === u; })) return fail('اليوزر ده مستخدم');
-      if (!passOk(p)) return fail('الباسورد لازم يكون 4 أو 6 (حروف أو أرقام)');
+      var name = state.setupName.trim(), u = phone(state.setupPhone), p = state.setupPass;
+      if (!u) return fail('اكتب رقم تليفون مصري صح (01xxxxxxxxx)');
+      if (users().some(function (x) { return x.phone === u; })) return fail('الرقم ده عليه حساب — ادخل بيه');
+      if (!passOk(p)) return fail('الباسورد لازم يكون 4 أو 6 أرقام');
       var salt = uid();
-      var user = { id: 'u' + Date.now().toString(36), name: name, username: u, salt: salt, hash: hash(p, salt), role: 'owner', createdAt: Date.now() };
-      saveUsers([user]);
-      setSession({ userId: user.id });
-      state.user = user; state.err = '';
-      var moved = migrate();
-      render();
-      if (moved) setTimeout(function () { alert('اتنقل ' + moved + ' حركة من مصاري'); }, 300);
+      var h = hash(p, salt);
+      var user = { id: 'u' + Date.now().toString(36), name: name || u, phone: u, salt: salt, hash: h, role: 'owner', createdAt: Date.now() };
+      var btn = document.getElementById('do-setup');
+      if (btn) { btn.disabled = true; btn.textContent = 'بيتسجل...'; }
+      rpc('hs_signup', { p_phone: u, p_name: name, p_salt: salt, p_hash: h }).then(function (res) {
+        if (res && res.ok === false && res.error === 'taken') {
+          state.err = 'الرقم ده عليه حساب — ادخل بيه';
+          render();
+          return;
+        }
+        if (res && res.ok && res.user_id) user.remote = res.user_id;
+        saveUsers(users().concat([user]));
+        setSession({ userId: user.id });
+        state.user = user; state.err = '';
+        var moved = migrate();
+        render();
+        if (user.remote) syncPull().then(function () { render(); });
+        if (moved) setTimeout(function () { alert('اتنقل ' + moved + ' حركة من مصاري'); }, 300);
+      });
     };
+    var ts = document.getElementById('to-setup');
+    if (ts) ts.onclick = function () { state.mode = 'setup'; state.err = ''; render(); };
+    var tl = document.getElementById('to-login');
+    if (tl) tl.onclick = function () { state.mode = 'login'; state.err = ''; render(); };
     var l = document.getElementById('do-login');
     if (l) l.onclick = function () {
-      var u = state.loginUser.trim().toLowerCase(), p = state.loginPass;
-      var user = users().filter(function (x) { return x.username === u; })[0];
-      if (!user || hash(p, user.salt) !== user.hash) return fail('اليوزر أو الباسورد غلط');
-      setSession({ userId: user.id });
-      state.user = user; state.err = ''; render();
+      var u = phone(state.loginPhone), p = state.loginPass;
+      if (!u) return fail('اكتب رقم تليفون مصري صح (01xxxxxxxxx)');
+      var user = users().filter(function (x) { return x.phone === u; })[0];
+      if (user && hash(p, user.salt) === user.hash) {
+        setSession({ userId: user.id });
+        state.user = user; state.err = ''; render();
+        if (user.remote) syncPull().then(function () { render(); });
+        return;
+      }
+      var btn = document.getElementById('do-login');
+      if (btn) { btn.disabled = true; btn.textContent = 'بيدخل...'; }
+      rpc('hs_salt', { p_phone: u }).then(function (res) {
+        if (!res || !res.ok) { state.err = 'الرقم أو الباسورد غلط'; render(); return; }
+        var h = hash(p, res.salt);
+        return rpc('hs_login', { p_phone: u, p_hash: h }).then(function (r2) {
+          if (!r2 || !r2.ok) { state.err = 'الرقم أو الباسورد غلط'; render(); return; }
+          var nu = { id: 'u' + Date.now().toString(36), name: r2.name || u, phone: u, salt: res.salt, hash: h, role: 'owner', remote: r2.user_id, createdAt: Date.now() };
+          saveUsers(users().concat([nu]));
+          setSession({ userId: nu.id });
+          state.user = nu; state.err = ''; render();
+          syncPull().then(function () { render(); });
+        });
+      });
     };
   }
 
@@ -247,7 +332,7 @@
     document.querySelectorAll('[data-del-confirm]').forEach(function (b) {
       b.onclick = function () { del(b.getAttribute('data-del-confirm')); state.delId = ''; render(); };
     });
-    if ((el = document.getElementById('logout'))) el.onclick = function () { setSession(null); state.user = null; state.loginUser = ''; state.loginPass = ''; state.err = ''; render(); };
+    if ((el = document.getElementById('logout'))) el.onclick = function () { setSession(null); state.user = null; state.loginPhone = ''; state.loginPass = ''; state.err = ''; render(); };
     if ((el = document.getElementById('f-amount'))) el.oninput = function (e) { state.amount = e.target.value; };
     if ((el = document.getElementById('f-note'))) el.oninput = function (e) { state.note = e.target.value; };
     if ((el = document.getElementById('f-inc'))) el.oninput = function (e) { state.incAmount = e.target.value; };
@@ -280,6 +365,7 @@
       if (u) state.user = u;
     }
     render();
+    if (state.user && state.user.remote) syncPull().then(function () { render(); });
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   }
   boot();
