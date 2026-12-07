@@ -6,7 +6,7 @@
   var VAPID = 'BLecuCnbzrWnhxPgY19dd4QqJ2VCAdCUwTLprVsWb76XPtTIOwvQ1wKDF6uLHUs6UAmMC_tY6EXEb9MxdDr_wwM';
   var SWFILE = 'sw.js';
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', editId: '', debtBucket: 'cash', dDom: '', dCount: '', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
+  var state = { user: null, tab: 'home', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', editId: '', debtBucket: 'cash', dDom: '', dCount: '', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -339,9 +339,10 @@
   function appView() {
     var ico = function (d) { return '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
     var tabs = [
+      ['home', 'الرئيسية', ico('<path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/>')],
       ['out', 'الخارج', ico('<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>')],
-      ['bal', 'الرصيد', ico('<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="17" cy="14.5" r="1"/>')],
       ['in', 'الوارد', ico('<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>')],
+      ['bal', 'الرصيد', ico('<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="17" cy="14.5" r="1"/>')],
       ['log', 'السجل', ico('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/>')],
       ['debt', 'الالتزامات', ico('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3 11h18"/>')],
       ['mem', 'تذكار', ico('<path d="M6 4h12v16l-6-4-6 4z"/>')]
@@ -355,6 +356,7 @@
   }
 
   function body() {
+    if (state.tab === 'home') return homeView();
     if (state.tab === 'out') return outView();
     if (state.tab === 'bal') return balView();
     if (state.tab === 'in') return inView();
@@ -367,6 +369,37 @@
     var lbl = id === 'out' ? 'مصروفة من' : id === 'debt' ? 'بتتسدد من' : id === 'trfrom' ? 'من' : id === 'trto' ? 'إلى' : 'داخلة في';
     return '<p class="ttl" style="font-size:14px;margin:10px 0 0;color:#0f6b3d">' + lbl + '</p><div class="buckets">' +
       BUCKETS.map(function (b) { return '<button class="tab' + (val === b[0] ? ' on' : '') + '" data-bucket="' + id + ':' + b[0] + '">' + b[1] + '</button>'; }).join('') + '</div>';
+  }
+
+  function homeView() {
+    var buckets = [['cash', 'كاش'], ['insta', 'انستا'], ['hand', 'نقدي']];
+    var t = today();
+    var monthKey = t.slice(0, 7);
+    var dayOut = tot(items().filter(function (x) { return dn(x.ts) === t && typ(x) === 'out'; }));
+    var dayIn = tot(items().filter(function (x) { return dn(x.ts) === t && typ(x) === 'in'; }));
+    var monthOut = tot(items().filter(function (x) { return dn(x.ts).slice(0, 7) === monthKey && typ(x) === 'out'; }));
+    var nd = debts().filter(function (x) { return rem(x) > 0; }).sort(dsort)[0];
+    var nn = notes().filter(function (x) { var d = memDays(x); return d !== null && d >= 0; }).sort(function (a, b) { return memDays(a) - memDays(b); })[0];
+    var h = '<div class="card"><h2>الرئيسية</h2>' +
+      '<button class="hometap" data-go="bal"><p class="intro">انت معاك</p><p class="bigtotal">' + money(balTotal()) + ' ج.م</p>' +
+      buckets.map(function (x) { return '<div class="balrow"><span>' + x[1] + '</span><b>' + money(balOf(x[0])) + ' ج.م</b></div>'; }).join('') + '</button>' +
+      '<button class="homerow" data-go="out"><span>صرفت النهارده</span><b>' + money(dayOut) + ' ج.م</b></button>' +
+      '<button class="homerow" data-go="in"><span>اللي داخل النهارده</span><b>' + money(dayIn) + ' ج.م</b></button>' +
+      '<button class="homerow" data-go="log"><span>صرفت الشهر ده</span><b>' + money(monthOut) + ' ج.م</b></button>';
+    if (nd) {
+      var di = dueInfo(nd);
+      var amount = num(nd.monthly) > 0 ? Math.min(num(nd.monthly), rem(nd)) : rem(nd);
+      h += '<button class="homerow tall" data-go="debt"><span>أقرب قسط جاي<br><small>' + esc(nd.name) + ' · ' + money(amount) + ' ج.م' +
+        (di ? ' · ' + esc(daysTxt(di.days)) : '') + '</small></span><b>' + (di ? esc(di.date.slice(5)) : '') + '</b></button>';
+    } else {
+      h += '<button class="homerow" data-go="debt"><span>أقرب قسط جاي</span><b>مفيش</b></button>';
+    }
+    if (nn) {
+      h += '<button class="homerow tall" data-go="mem"><span>أقرب تذكار<br><small>' + esc(nn.text) + '</small></span><b>' + esc(nn.date.slice(5)) + '<br><small>' + esc(memWhen(nn)) + '</small></b></button>';
+    } else {
+      h += '<button class="homerow" data-go="mem"><span>أقرب تذكار</span><b>مفيش</b></button>';
+    }
+    return h + '</div>';
   }
 
   function outView() {
@@ -631,6 +664,7 @@
   function bindApp() {
     var el;
     document.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { state.tab = b.getAttribute('data-tab'); state.err = ''; render(); }; });
+    document.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { state.tab = b.getAttribute('data-go'); state.err = ''; render(); window.scrollTo(0, 0); }; });
     document.querySelectorAll('[data-cat]').forEach(function (b) { b.onclick = function () { var c = b.getAttribute('data-cat'); state.cat = state.cat === c ? '' : c; state.err = ''; render(); }; });
     document.querySelectorAll('[data-bucket]').forEach(function (b) {
       b.onclick = function () {
