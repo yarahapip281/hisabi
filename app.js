@@ -414,14 +414,14 @@
     var html = '<div class="card"><h2>الخارج</h2>' +
       '<div class="box"><p class="ttl">صرفت كام؟</p>' +
       field('المبلغ', 'amount', state.amount, '0') + bucketPick('out', state.bucketOut) +
-      field(state.cat === 'غير ذلك' ? 'صرفت في إيه' : 'ملاحظة (اختياري)', 'note', state.note, state.cat === 'غير ذلك' ? 'مثال: حاجة للبيت' : 'اختياري') +
-      (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
-      '<button class="btn" id="add-out">سجل الصرف</button></div>' +
       '<div class="catsbox">' +
         '<button class="catshead" id="toggle-cats"><span>صرفت في أي؟ <small>(اختياري)</small></span><b>' + (state.cat ? esc(state.cat) : 'اختار') + ' ▾</b></button>' +
         (state.catOpen ? '<div class="cats">' +
           CATS.map(function (c) { return '<button class="cat' + (state.cat === c ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' : '') +
       '</div>' +
+      field(state.cat === 'غير ذلك' ? 'صرفت في إيه' : 'ملاحظة (اختياري)', 'note', state.note, state.cat === 'غير ذلك' ? 'مثال: حاجة للبيت' : 'اختياري') +
+      (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
+      '<button class="btn" id="add-out">سجل الصرف</button></div>' +
       '<p class="fine">صرفت في ' + esc(state.day) + ': ' + money(daySum) + ' ج.م</p></div>';
     return html;
   }
