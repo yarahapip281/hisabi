@@ -297,10 +297,20 @@
   }
 
   function appView() {
-    var tabs = [['out', 'الخارج'], ['bal', 'الرصيد'], ['in', 'الوارد'], ['log', 'السجل'], ['debt', 'الالتزامات']];
-    var head = '<div class="wrap"><div class="top"><h1>حسابي</h1><button class="out" id="logout">خروج</button></div>' +
-      '<div class="tabs">' + tabs.map(function (t) { return '<button class="tab' + (state.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
-    return head + body() + '</div>';
+    var ico = function (d) { return '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
+    var tabs = [
+      ['out', 'الخارج', ico('<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>')],
+      ['bal', 'الرصيد', ico('<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="17" cy="14.5" r="1"/>')],
+      ['in', 'الوارد', ico('<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>')],
+      ['log', 'السجل', ico('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/>')],
+      ['debt', 'الالتزامات', ico('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3 11h18"/>')]
+    ];
+    var head = '<div class="wrap"><div class="top"><h1>حسابي</h1><button class="out" id="logout">خروج</button></div>';
+    var nav = '<nav class="bottomnav">' + tabs.map(function (t) {
+      return '<button class="navbtn' + (state.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '" aria-label="' + t[1] + '">' +
+        '<span class="navic">' + t[2] + '</span><span class="navtx">' + t[1] + '</span></button>';
+    }).join('') + '</nav>';
+    return head + body() + '</div>' + nav;
   }
 
   function body() {
