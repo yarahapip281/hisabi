@@ -4,7 +4,7 @@
   var CATS = ['سيارة', 'أكل', 'كافية', 'ملابس', 'تليفون', 'شحن رصيد', 'غير ذلك'];
   var BUCKETS = [['cash', 'كاش'], ['hand', 'نقدي'], ['insta', 'انستا']];
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', debtBucket: 'cash', screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
+  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', debtBucket: 'cash', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -45,17 +45,25 @@
   function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; return d; }
   function setData(d) { write(dataKey(state.user.id), d); if (typeof syncPush === 'function') syncPush(); }
   function items() { return getData().items; }
-  function typ(x) { return x && x.type === 'in' ? 'in' : 'out'; }
+  function typ(x) { return x && x.type === 'tr' ? 'tr' : (x && x.type === 'in' ? 'in' : 'out'); }
   function bkey(x) { return x && (x.bucket === 'hand' || x.bucket === 'insta') ? x.bucket : 'cash'; }
   function bLabel(k) { return k === 'hand' ? 'نقدي' : k === 'insta' ? 'انستا' : 'كاش'; }
   function tot(a) { return a.reduce(function (t, x) { return t + num(x.amount); }, 0); }
   function ins() { return items().filter(function (x) { return typ(x) === 'in'; }); }
   function outs() { return items().filter(function (x) { return typ(x) === 'out'; }); }
-  function balOf(k) { return tot(ins().filter(function (x) { return bkey(x) === k; })) - tot(outs().filter(function (x) { return bkey(x) === k; })); }
+  function trs() { return items().filter(function (x) { return typ(x) === 'tr'; }); }
+  function trIn(k) { return tot(trs().filter(function (x) { return x.to === k; })); }
+  function trOut(k) { return tot(trs().filter(function (x) { return x.from === k; })); }
+  function balOf(k) { return tot(ins().filter(function (x) { return bkey(x) === k; })) - tot(outs().filter(function (x) { return bkey(x) === k; })) + trIn(k) - trOut(k); }
   function balTotal() { return balOf('cash') + balOf('hand') + balOf('insta'); }
   function push(row) {
     var d = getData();
     d.items.unshift(Object.assign({ id: uid(), ts: Date.now(), upd: Date.now() }, row));
+    setData(d);
+  }
+  function pushTr(from, to, amount, ts, note) {
+    var d = getData();
+    d.items.unshift({ id: uid(), ts: ts, upd: Date.now(), type: 'tr', from: from, to: to, amount: amount, note: note || '' });
     setData(d);
   }
   function debts() { return getData().debts; }
@@ -170,7 +178,8 @@
     found.forEach(function (x) {
       if (!x || !x.id || have[x.id]) return;
       var row = { id: x.id, ts: x.ts || Date.now(), upd: x.upd || Date.now(), type: typ(x), amount: num(x.amount), cat: x.cat || (typ(x) === 'in' ? 'وارد' : 'غير ذلك'), note: x.note || '' };
-      if (typ(x) === 'in') row.bucket = x.bucket || 'cash';
+      if (typ(x) === 'tr') { row.from = x.from; row.to = x.to; }
+      else if (typ(x) === 'in') row.bucket = x.bucket || 'cash';
       else row.bucket = x.bucket || 'cash';
       d.items.push(row); have[x.id] = 1; added++;
     });
@@ -236,7 +245,7 @@
   }
 
   function bucketPick(id, val) {
-    var lbl = id === 'out' ? 'مصروفة من' : id === 'debt' ? 'بتتسدد من' : 'داخلة في';
+    var lbl = id === 'out' ? 'مصروفة من' : id === 'debt' ? 'بتتسدد من' : id === 'trfrom' ? 'من' : id === 'trto' ? 'إلى' : 'داخلة في';
     return '<p class="ttl" style="font-size:14px;margin:10px 0 0;color:#0f6b3d">' + lbl + '</p><div class="buckets">' +
       BUCKETS.map(function (b) { return '<button class="tab' + (val === b[0] ? ' on' : '') + '" data-bucket="' + id + ':' + b[0] + '">' + b[1] + '</button>'; }).join('') + '</div>';
   }
@@ -260,7 +269,20 @@
     var rows = [['insta', 'انستا'], ['cash', 'كاش'], ['hand', 'نقدي']];
     return '<div class="card"><h2>الرصيد</h2><p class="intro">انت معاك</p>' +
       rows.map(function (r) { return '<div class="balrow"><span>' + r[1] + '</span><b>' + money(balOf(r[0])) + ' ج.م</b></div>'; }).join('') +
-      '<p class="total">الإجمالي: ' + money(balTotal()) + ' ج.م</p></div>';
+      '<p class="total">الإجمالي: ' + money(balTotal()) + ' ج.م</p>' +
+      '<button class="btn trbtn" id="open-tr">' + (state.trOpen ? 'إلغاء التحويل' : 'تحويل بين البنود') + '</button>' +
+      (state.trOpen ? trForm() : '') + '</div>';
+  }
+
+  function trForm() {
+    return '<div class="box"><p class="ttl">تحويل</p>' +
+      bucketPick('trfrom', state.trFrom) + bucketPick('trto', state.trTo) +
+      field('المبلغ', 'tramt', state.trAmount, '0') +
+      field('التاريخ', 'trday', state.trDay, '', 'date') +
+      field('ملاحظة (اختياري)', 'trnote', state.trNote, 'مثال: من الكاش للانستا') +
+      (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
+      '<button class="btn" id="do-tr">حوّل</button>' +
+      '<p class="fine">التحويل مش وارد ومش خارج — بيحرك فلوس من بند لبند، والإجمالي بيفضل زي ما هو.</p></div>';
   }
 
   function inView() {
@@ -332,6 +354,13 @@
   }
 
   function rowHtml(x) {
+    if (typ(x) === 'tr') {
+      var tl = 'تحويل — من ' + bLabel(x.from) + ' إلى ' + bLabel(x.to) + (x.note ? ' — ' + x.note : '') + ' · ' + dn(x.ts).slice(5);
+      var tc = state.delId === x.id
+        ? '<button class="tiny rowdel" data-del-confirm="' + esc(x.id) + '">تأكيد الحذف</button>'
+        : '<button class="tiny" data-del="' + esc(x.id) + '" aria-label="حذف">🗑️</button>';
+      return '<div class="row trrow"><span class="rl tr">' + esc(tl) + '</span><b class="amt tr">' + money(x.amount) + ' ج.م</b>' + tc + '</div>';
+    }
     var isIn = typ(x) === 'in';
     var label = (isIn ? 'وارد' : (x.cat || 'خارج')) + (x.note ? ' — ' + x.note : '') + ' · ' + dn(x.ts).slice(5) + ' · ' + bLabel(bkey(x));
     var ctrl = state.delId === x.id
@@ -421,6 +450,8 @@
         var parts = b.getAttribute('data-bucket').split(':');
         if (parts[0] === 'out') state.bucketOut = parts[1];
         else if (parts[0] === 'debt') state.debtBucket = parts[1];
+        else if (parts[0] === 'trfrom') state.trFrom = parts[1];
+        else if (parts[0] === 'trto') state.trTo = parts[1];
         else state.bucketIn = parts[1];
         render();
       };
@@ -472,6 +503,21 @@
       b.onclick = function () { del(b.getAttribute('data-del-confirm')); state.delId = ''; render(); };
     });
     if ((el = document.getElementById('logout'))) el.onclick = function () { try { localStorage.removeItem(P + 'session'); sessionStorage.removeItem(P + 'session'); } catch (e) {} state.user = null; state.loginPhone = ''; state.loginPass = ''; state.err = ''; render(); };
+    if ((el = document.getElementById('open-tr'))) el.onclick = function () { state.trOpen = !state.trOpen; state.err = ''; render(); };
+    if ((el = document.getElementById('f-tramt'))) el.oninput = function (e) { state.trAmount = e.target.value; };
+    if ((el = document.getElementById('f-trnote'))) el.oninput = function (e) { state.trNote = e.target.value; };
+    if ((el = document.getElementById('f-trday'))) el.onchange = function (e) { state.trDay = e.target.value || today(); render(); };
+    if ((el = document.getElementById('do-tr'))) el.onclick = function () {
+      var v = num(state.trAmount);
+      if (!(v > 0)) return fail('اكتب المبلغ اللي عايز تحوّله');
+      if (state.trFrom === state.trTo) return fail('اختار بندين مختلفين — من بند لبند تاني');
+      var have = balOf(state.trFrom);
+      if (v > have + 1e-9) return fail('مش كفاية في ' + bLabel(state.trFrom) + ' — اللي فيه ' + money(have) + ' ج.م بس');
+      var ts = Date.parse(state.trDay + 'T12:00:00'); if (!isFinite(ts)) ts = Date.now();
+      pushTr(state.trFrom, state.trTo, v, ts, state.trNote.trim());
+      state.trAmount = ''; state.trNote = ''; state.err = '';
+      render();
+    };
     if ((el = document.getElementById('f-amount'))) el.oninput = function (e) { state.amount = e.target.value; };
     if ((el = document.getElementById('f-note'))) el.oninput = function (e) { state.note = e.target.value; };
     if ((el = document.getElementById('f-inc'))) el.oninput = function (e) { state.incAmount = e.target.value; };

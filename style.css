@@ -45,3 +45,7 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 .row.debt .rl{display:flex;flex-direction:column;gap:2px}
 .row.debt .rl small{font-size:11.5px;color:#6b7280}
 .settle{background:#2f6f4f;color:#fff;border-color:#2f6f4f;font-weight:700;font-size:12px;padding:5px 8px;white-space:nowrap;border-radius:10px}
+.trbtn{margin-top:14px}
+.row.trrow{align-items:center}
+.rl.tr{color:#0f6b3d;font-weight:700}
+.amt.tr{color:#0f6b3d}
