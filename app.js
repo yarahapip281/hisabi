@@ -4,7 +4,7 @@
   var CATS = ['سيارة', 'أكل', 'كافية', 'ملابس', 'تليفون', 'شحن رصيد', 'غير ذلك'];
   var BUCKETS = [['cash', 'كاش'], ['hand', 'نقدي'], ['insta', 'انستا']];
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', loginPhone: '', loginPass: '' };
+  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -19,8 +19,18 @@
   function users() { return read('users', []); }
   function saveUsers(u) { write('users', u); }
   function hash(pass, salt) { return btoa(unescape(encodeURIComponent(salt + '::' + pass + '::hisabi'))).replace(/=+$/, ''); }
-  function session() { return read('session', null); }
-  function setSession(v) { write('session', v); }
+  function session() {
+    var a = read('session', null);
+    if (a && a.userId) return a;
+    try { var b = JSON.parse(sessionStorage.getItem(P + 'session') || 'null'); if (b && b.userId) return b; } catch (e) {}
+    return null;
+  }
+  function setSession(v, remember) {
+    var keep = remember === undefined ? read('remember', true) : !!remember;
+    write('remember', keep);
+    if (keep) { write('session', v); try { sessionStorage.removeItem(P + 'session'); } catch (e) {} }
+    else { try { localStorage.removeItem(P + 'session'); sessionStorage.setItem(P + 'session', JSON.stringify(v)); } catch (e) {} }
+  }
   function phone(v) {
     var d = String(v || '').replace(/[^0-9]/g, '');
     if (d.indexOf('0020') === 0) d = d.slice(4);
@@ -146,6 +156,7 @@
         field('الباسورد (4 أو 6 أرقام)', 'pass', state.setupPass, '4 أو 6', 'tel', 'numeric') +
         field('تأكيد الباسورد', 'pass2', state.setupPass2, 'اكتب الباسورد تاني', 'password', 'numeric') +
         (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
+        rememberBox() +
         '<button class="btn" id="do-setup">اعمل الحساب</button>' +
         '<p class="fine">كل حساب بيشوف بياناته هو بس — مفيش حد بيشوف بيانات حد.</p>' +
         '<button class="tiny" id="to-login" style="width:100%;margin-top:8px">عندي حساب بالفعل</button></div></div>';
@@ -154,8 +165,13 @@
       field('رقم التليفون', 'luser', state.loginPhone, '01xxxxxxxxx', 'tel', 'tel') +
       field('الباسورد', 'lpass', state.loginPass, '4 أو 6', 'password', 'numeric') +
       (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
+      rememberBox() +
       '<button class="btn" id="do-login">دخول</button>' +
       '<button class="tiny" id="to-setup" style="width:100%;margin-top:8px">مستخدم جديد</button>' + '</div></div>';
+  }
+
+  function rememberBox() {
+    return '<label class="rem"><input id="f-rem" type="checkbox"' + (state.remember ? ' checked' : '') + '><span>افتكرني على التليفون ده</span></label>';
   }
 
   function field(label, id, val, ph, type, mode) {
@@ -248,6 +264,7 @@
     if ((el = document.getElementById('f-user'))) el.oninput = function (e) { state.setupPhone = e.target.value; };
     if ((el = document.getElementById('f-pass'))) el.oninput = function (e) { state.setupPass = e.target.value; };
     if ((el = document.getElementById('f-pass2'))) el.oninput = function (e) { state.setupPass2 = e.target.value; };
+    if ((el = document.getElementById('f-rem'))) el.onchange = function (e) { state.remember = !!e.target.checked; };
     if ((el = document.getElementById('f-luser'))) el.oninput = function (e) { state.loginPhone = e.target.value; };
     if ((el = document.getElementById('f-lpass'))) el.oninput = function (e) { state.loginPass = e.target.value; };
     var s = document.getElementById('do-setup');
@@ -270,7 +287,7 @@
         }
         if (res && res.ok && res.user_id) user.remote = res.user_id;
         saveUsers(users().concat([user]));
-        setSession({ userId: user.id });
+        setSession({ userId: user.id }, state.remember);
         state.user = user; state.err = '';
         var moved = migrate();
         render();
@@ -288,7 +305,7 @@
       if (!u) return fail('اكتب رقم تليفون مصري صح (01xxxxxxxxx)');
       var user = users().filter(function (x) { return x.phone === u; })[0];
       if (user && hash(p, user.salt) === user.hash) {
-        setSession({ userId: user.id });
+        setSession({ userId: user.id }, state.remember);
         state.user = user; state.err = ''; render();
         if (user.remote) syncPull().then(function () { render(); });
         return;
@@ -302,7 +319,7 @@
           if (!r2 || !r2.ok) { state.err = 'الرقم أو الباسورد غلط'; render(); return; }
           var nu = { id: 'u' + Date.now().toString(36), name: r2.name || u, phone: u, salt: res.salt, hash: h, role: 'owner', remote: r2.user_id, createdAt: Date.now() };
           saveUsers(users().concat([nu]));
-          setSession({ userId: nu.id });
+          setSession({ userId: nu.id }, state.remember);
           state.user = nu; state.err = ''; render();
           syncPull().then(function () { render(); });
         });
@@ -335,7 +352,7 @@
     document.querySelectorAll('[data-del-confirm]').forEach(function (b) {
       b.onclick = function () { del(b.getAttribute('data-del-confirm')); state.delId = ''; render(); };
     });
-    if ((el = document.getElementById('logout'))) el.onclick = function () { setSession(null); state.user = null; state.loginPhone = ''; state.loginPass = ''; state.err = ''; render(); };
+    if ((el = document.getElementById('logout'))) el.onclick = function () { try { localStorage.removeItem(P + 'session'); sessionStorage.removeItem(P + 'session'); } catch (e) {} state.user = null; state.loginPhone = ''; state.loginPass = ''; state.err = ''; render(); };
     if ((el = document.getElementById('f-amount'))) el.oninput = function (e) { state.amount = e.target.value; };
     if ((el = document.getElementById('f-note'))) el.oninput = function (e) { state.note = e.target.value; };
     if ((el = document.getElementById('f-inc'))) el.oninput = function (e) { state.incAmount = e.target.value; };
@@ -361,6 +378,7 @@
   }
 
   function boot() {
+    state.remember = read('remember', true);
     var s = session();
     var us = users();
     if (s && s.userId) {
