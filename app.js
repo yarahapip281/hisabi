@@ -4,7 +4,7 @@
   var CATS = ['سيارة', 'أكل', 'كافية', 'ملابس', 'تليفون', 'شحن رصيد', 'غير ذلك'];
   var BUCKETS = [['cash', 'كاش'], ['hand', 'نقدي'], ['insta', 'انستا']];
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', screen: 'auto', setupName: '', setupPhone: '', setupPass: '', loginPhone: '', loginPass: '' };
+  var state = { user: null, tab: 'out', cat: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', loginPhone: '', loginPass: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -144,6 +144,7 @@
         field('رقم التليفون', 'user', state.setupPhone, '01xxxxxxxxx', 'tel', 'tel') +
         field('الاسم (اختياري)', 'name', state.setupName, 'اسمك') +
         field('الباسورد (4 أو 6 أرقام)', 'pass', state.setupPass, '4 أو 6', 'tel', 'numeric') +
+        field('تأكيد الباسورد', 'pass2', state.setupPass2, 'اكتب الباسورد تاني', 'password', 'numeric') +
         (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
         '<button class="btn" id="do-setup">اعمل الحساب</button>' +
         '<p class="fine">كل حساب بيشوف بياناته هو بس — مفيش حد بيشوف بيانات حد.</p>' +
@@ -246,6 +247,7 @@
     if ((el = document.getElementById('f-name'))) el.oninput = function (e) { state.setupName = e.target.value; };
     if ((el = document.getElementById('f-user'))) el.oninput = function (e) { state.setupPhone = e.target.value; };
     if ((el = document.getElementById('f-pass'))) el.oninput = function (e) { state.setupPass = e.target.value; };
+    if ((el = document.getElementById('f-pass2'))) el.oninput = function (e) { state.setupPass2 = e.target.value; };
     if ((el = document.getElementById('f-luser'))) el.oninput = function (e) { state.loginPhone = e.target.value; };
     if ((el = document.getElementById('f-lpass'))) el.oninput = function (e) { state.loginPass = e.target.value; };
     var s = document.getElementById('do-setup');
@@ -254,6 +256,7 @@
       if (!u) return fail('اكتب رقم تليفون مصري صح (01xxxxxxxxx)');
       if (users().some(function (x) { return x.phone === u; })) return fail('الرقم ده عليه حساب — ادخل بيه');
       if (!passOk(p)) return fail('الباسورد لازم يكون 4 أو 6 أرقام');
+      if (p !== state.setupPass2) return fail('الباسورد مش زي بعضه');
       var salt = uid();
       var h = hash(p, salt);
       var user = { id: 'u' + Date.now().toString(36), name: name || u, phone: u, salt: salt, hash: h, role: 'owner', createdAt: Date.now() };
