@@ -15,6 +15,7 @@
   function num(v) { var x = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(x) ? x : 0; }
   function money(n) { return num(n).toFixed(2); }
   function dn(ts) { var d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function dmy(s) { s = String(s || ''); return s.length >= 10 ? s.slice(8, 10) + '-' + s.slice(5, 7) + '-' + s.slice(0, 4) : s; }
   function uid() { return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
   // ---- accounts (own, separate from مشاويري) ----
@@ -619,7 +620,12 @@
     var dayOut = tot(items().filter(function (x) { return dn(x.ts) === t && typ(x) === 'out'; }));
     var dayIn = tot(items().filter(function (x) { return dn(x.ts) === t && typ(x) === 'in'; }));
     var monthOut = tot(items().filter(function (x) { return dn(x.ts).slice(0, 7) === monthKey && typ(x) === 'out'; }));
-    var nd = debts().filter(function (x) { return rem(x) > 0; }).sort(dsort)[0];
+    // أقرب استحقاق من «عليّا» و«ليّا» مع بعض — الأقرب بالتاريخ
+    var nd = debts().filter(function (x) { return rem(x) > 0; }).sort(function (a, b) {
+      var ia = dueInfo(a), ib = dueInfo(b);
+      var da = ia ? ia.days : 99999, db = ib ? ib.days : 99999;
+      return da - db;
+    })[0];
     var upcoming = notes().filter(function (x) { var d = memDays(x); return d !== null && d >= 0; }).sort(function (a, b) { return memDays(a) - memDays(b); });
     var nn = upcoming[0];
     if (!nn) {
@@ -634,13 +640,14 @@
     if (nd) {
       var di = dueInfo(nd);
       var amount = num(nd.monthly) > 0 ? Math.min(num(nd.monthly), rem(nd)) : rem(nd);
-      h += '<button class="homerow tall" data-go="debt"><span>أقرب قسط جاي<br><small>' + esc(nd.name) + ' · ' + money(amount) + ' ج.م' +
-        (di ? ' · ' + esc(daysTxt(di.days)) : '') + '</small></span><b>' + (di ? esc(di.date.slice(5)) : '') + '</b></button>';
+      var sideTxt = sideOf(nd) === 'them' ? 'ليّا' : 'عليّا';
+      h += '<button class="homerow tall" data-go="debt"><span>أقرب قسط جاي<br><small>' + esc(sideTxt) + ' · ' + esc(nd.name) + ' · ' + money(amount) + ' ج.م' +
+        (di ? ' · ' + esc(daysTxt(di.days)) : '') + '</small></span><b>' + (di ? esc(dmy(di.date)) : '') + '</b></button>';
     } else {
       h += '<button class="homerow" data-go="debt"><span>أقرب قسط جاي</span><b>مفيش</b></button>';
     }
     if (nn) {
-      h += '<button class="homerow tall" data-go="mem"><span>أقرب تذكار<br><small>' + esc(nn.text) + '</small></span><b>' + esc(nn.date.slice(5)) + '<br><small>' + esc(memWhen(nn)) + '</small></b></button>';
+      h += '<button class="homerow tall" data-go="mem"><span>أقرب تذكار<br><small>' + esc(nn.text) + '</small></span><b>' + esc(dmy(nn.date)) + '<br><small>' + esc(memWhen(nn)) + '</small></b></button>';
     } else {
       h += '<button class="homerow" data-go="mem"><span>أقرب تذكار</span><b>مفيش</b></button>';
     }
