@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var P = 'hisabi:';
-  var CATS = ['سيارة', 'مواصلات', 'أكل', 'كافية', 'ملابس', 'تليفون', 'شحن رصيد', 'غير ذلك'];
+  var CATS = ['سيارة', 'مواصلات', 'أكل', 'كافيه', 'كارتات', 'ملابس', 'تليفون', 'شحن رصيد', 'غير ذلك'];
   var BUCKETS = [['cash', 'كاش'], ['hand', 'نقدي'], ['insta', 'انستا']];
   var VAPID = 'BLecuCnbzrWnhxPgY19dd4QqJ2VCAdCUwTLprVsWb76XPtTIOwvQ1wKDF6uLHUs6UAmMC_tY6EXEb9MxdDr_wwM';
   var SWFILE = 'sw.js';
@@ -46,6 +46,13 @@
   function dataKey(id) { return 'u:' + id + ':money'; }
   function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; return d; }
   function setData(d) { write(dataKey(state.user.id), d); if (typeof syncPush === 'function') syncPush(); }
+  // مرة واحدة: «كافية» القديمة تبقى «كافيه» (بموافقة أسامة) — من غير أي تغيير تاني في المدخل
+  function fixCats() {
+    var d = getData(), hit = 0;
+    d.items.forEach(function (x) { if (x && x.cat === 'كافية') { x.cat = 'كافيه'; hit++; } });
+    if (hit) setData(d);
+    return hit;
+  }
   function items() { return getData().items; }
   function typ(x) { return x && x.type === 'tr' ? 'tr' : (x && x.type === 'in' ? 'in' : 'out'); }
   function bkey(x) { return x && (x.bucket === 'hand' || x.bucket === 'insta') ? x.bucket : 'cash'; }
@@ -338,6 +345,7 @@
   // ---- rendering ----
   function render() {
     if (!state.user) { root.innerHTML = authView(); bindAuth(); return; }
+    fixCats();
     root.innerHTML = appView(); bindApp();
   }
 
@@ -1051,7 +1059,7 @@
       if (u) state.user = u;
     }
     render();
-    if (state.user && state.user.remote) syncPull().then(function () { return pushQuiet(); }).then(function () { render(); });
+    if (state.user && state.user.remote) syncPull().then(function () { return pushQuiet(); }).then(function () { fixCats(); render(); });
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   }
   boot();
