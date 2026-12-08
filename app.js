@@ -203,6 +203,17 @@
     var it = (d.items || []).filter(function (x) { return x.id === id; })[0];
     d.items = d.items.filter(function (x) { return x.id !== id; });
     d.tomb[id] = Date.now();
+    // حركة قديمة اتسجلت قبل ما نربط الدفعات بالبند؟ نحاول نلاقي بندها (نفس الاسم + نفس الناحية + المدفوع يكفي)
+    if (it && !it.debtId && String(it.note || '').trim()) {
+      var wantSide = it.type === 'in' ? 'them' : 'me';
+      var nm = String(it.note || '').trim();
+      if (it.type !== 'out' || String(it.cat || '') === 'التزامات') {
+        var cands = (d.debts || []).filter(function (y) {
+          return sideOf(y) === wantSide && String(y.name || '').trim() === nm && num(y.paid) >= num(it.amount);
+        });
+        if (cands.length === 1) { it.debtId = cands[0].id; it.debtStep = num(it.amount); it.debtPrevDue = ''; it.legacy = 1; }
+      }
+    }
     // حركة كانت سداد لبند؟ البند يرجع لحالته قبل السداد (المتبقي يزيد، والحالة ترجع مستحق)
     if (it && it.debtId) {
       (d.debts || []).forEach(function (y) {
@@ -210,6 +221,10 @@
         y.paid = Math.max(0, num(y.paid) - num(it.debtStep || it.amount));
         if (num(y.count) > 0) y.paidCount = Math.max(0, num(y.paidCount || 0) - 1);
         if (it.debtPrevDue) y.due = it.debtPrevDue;
+        else if (it.legacy && num(y.monthly) > 0 && y.due) {
+          var dd = new Date(y.due + 'T12:00:00');
+          if (isFinite(dd.getTime())) y.due = dn(addMonths(dd, -1, domOf(y)).getTime());
+        }
         y.upd = Date.now();
       });
     }
