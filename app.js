@@ -6,7 +6,7 @@
   var VAPID = 'BLecuCnbzrWnhxPgY19dd4QqJ2VCAdCUwTLprVsWb76XPtTIOwvQ1wKDF6uLHUs6UAmMC_tY6EXEb9MxdDr_wwM';
   var SWFILE = 'sw.js';
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'home', cat: '', catOpen: false, shareMsg: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', mLead: '5', editId: '', debtBucket: 'cash', dDom: '', dCount: '', dLead: '5', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '' };
+  var state = { user: null, tab: 'home', cat: '', catOpen: false, shareMsg: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', mLead: '5', editId: '', debtBucket: 'cash', dDom: '', dCount: '', dLead: '5', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '', menu: false, profName: '', profEmail: '', profMsg: '', profErr: '', pwCur: '', pwNew: '', pwNew2: '', pwMsg: '', pwErr: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -384,9 +384,15 @@
       ['debt', 'الالتزامات', ico('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3 11h18"/>')],
       ['mem', 'تذكار', ico('<path d="M6 4h12v16l-6-4-6 4z"/>')]
     ];
-    var head = '<div class="wrap"><div class="top"><h1>حسابي</h1><div class="topbtns">' +
-      '<button class="out share" id="share">مشاركة</button>' +
-      '<button class="out" id="logout">تسجيل خروج</button></div></div>' +
+    var dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>';
+    var menu = state.menu ? '<div class="appmenu" id="appmenu">' +
+      '<button type="button" data-act="me">بياناتي</button>' +
+      '<button type="button" data-act="share">مشاركة</button>' +
+      '<button type="button" data-act="logout" class="danger">تسجيل الخروج</button>' +
+      '</div>' : '';
+    var head = '<div class="wrap"><div class="top"><h1>حسابي</h1>' +
+      '<div class="topbtns"><button class="dots" id="menu" type="button" aria-label="القائمة" aria-haspopup="true" aria-expanded="' + (state.menu ? 'true' : 'false') + '">' + dots + '</button></div></div>' +
+      menu +
       (state.shareMsg ? '<p class="sharemsg">' + esc(state.shareMsg) + '</p>' : '');
     var nav = '<nav class="bottomnav">' + tabs.map(function (t) {
       return '<button class="navbtn' + (state.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '" aria-label="' + t[1] + '">' +
@@ -395,7 +401,93 @@
     return head + body() + '</div>' + nav;
   }
 
+  function profileView() {
+    var u = state.user || {};
+    return '<div class="card"><div class="profhead"><h2>بياناتي</h2>' +
+        '<button type="button" class="backbtn" data-go="home">رجوع</button></div>' +
+      field('الاسم', 'pname', state.profName, 'اسمك') +
+      '<label class="field"><span>رقم التليفون</span><input id="f-pphone" type="tel" value="' + esc(u.phone || '') + '" readonly></label>' +
+      field('الإيميل', 'pemail', state.profEmail, 'name@example.com', 'email') +
+      '<p class="fine">الاسم والإيميل بيتحفظوا على حسابك ويظهروا على أي تليفون تدخل منه.</p>' +
+      (state.profMsg ? '<p class="okmsg">' + esc(state.profMsg) + '</p>' : '') +
+      (state.profErr ? '<p class="err">' + esc(state.profErr) + '</p>' : '') +
+      '<button class="btn" id="save-profile" type="button">حفظ البيانات</button>' +
+      '</div>' +
+      '<div class="card"><h2>تغيير الباسورد</h2>' +
+      field('الباسورد الحالي', 'pwcur', state.pwCur, '4 أو 6 أرقام', 'password', 'numeric') +
+      field('الباسورد الجديد', 'pwnew', state.pwNew, '4 أو 6 أرقام', 'password', 'numeric') +
+      field('تأكيد الجديد', 'pwnew2', state.pwNew2, 'اكتب الجديد تاني', 'password', 'numeric') +
+      '<p class="fine">الباسورد 4 أو 6 أرقام — وبعد ما تغيّره استخدم الجديد في الدخول.</p>' +
+      (state.pwMsg ? '<p class="okmsg">' + esc(state.pwMsg) + '</p>' : '') +
+      (state.pwErr ? '<p class="err">' + esc(state.pwErr) + '</p>' : '') +
+      '<button class="btn" id="save-pass" type="button">تغيير الباسورد</button>' +
+      '</div>';
+  }
+
+  function loadProfile() {
+    if (!state.user) return;
+    state.profName = state.user.name || '';
+    state.profEmail = state.user.email || '';
+    if (!state.user.remote) return;
+    rpc('hs_profile', { p_phone: state.user.phone, p_hash: state.user.hash }).then(function (res) {
+      if (!res || !res.ok) return;
+      state.profName = res.name || state.profName;
+      state.profEmail = res.email || '';
+      var us = users();
+      us.forEach(function (x) { if (x.id === state.user.id) { x.name = state.profName; x.email = state.profEmail; } });
+      saveUsers(us);
+      state.user.name = state.profName; state.user.email = state.profEmail;
+      if (state.tab === 'me') render();
+    });
+  }
+
+  function saveProfile() {
+    if (!state.user) return;
+    var name = String(state.profName || '').trim();
+    var em = String(state.profEmail || '').trim();
+    if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { state.profErr = 'اكتب إيميل صح'; state.profMsg = ''; render(); return; }
+    if (!state.user.remote) { state.profErr = 'الحساب ده مش متزامن — اعمل خروج وادخل تاني'; state.profMsg = ''; render(); return; }
+    state.profErr = ''; state.profMsg = 'بيتحفظ...'; render();
+    rpc('hs_profile', { p_phone: state.user.phone, p_hash: state.user.hash, p_name: name, p_email: em }).then(function (res) {
+      if (!res || !res.ok) { state.profErr = 'مش عارف أحفظ — ' + String((res && res.error) || 'جرب تاني'); state.profMsg = ''; render(); return; }
+      state.profName = res.name || name;
+      state.profEmail = res.email || em;
+      var us = users();
+      us.forEach(function (x) { if (x.id === state.user.id) { x.name = state.profName; x.email = state.profEmail; } });
+      saveUsers(us);
+      state.user.name = state.profName; state.user.email = state.profEmail;
+      state.profMsg = 'اتحفظ'; state.profErr = ''; render();
+      setTimeout(function () { if (state.profMsg === 'اتحفظ' && state.tab === 'me') { state.profMsg = ''; render(); } }, 2500);
+    });
+  }
+
+  function savePass() {
+    if (!state.user) return;
+    var cur = String(state.pwCur || ''), nw = String(state.pwNew || ''), nw2 = String(state.pwNew2 || '');
+    if (!cur) { state.pwErr = 'اكتب الباسورد الحالي'; state.pwMsg = ''; render(); return; }
+    if (hash(cur, state.user.salt) !== state.user.hash) { state.pwErr = 'الباسورد الحالي غلط'; state.pwMsg = ''; render(); return; }
+    if (!passOk(nw)) { state.pwErr = 'الباسورد الجديد لازم يكون 4 أو 6 أرقام'; state.pwMsg = ''; render(); return; }
+    if (nw !== nw2) { state.pwErr = 'الجديد مش زي بعضه'; state.pwMsg = ''; render(); return; }
+    if (nw === cur) { state.pwErr = 'الجديد زي القديم — اختار باسورد تاني'; state.pwMsg = ''; render(); return; }
+    if (!state.user.remote) { state.pwErr = 'الحساب ده مش متزامن — اعمل خروج وادخل تاني'; state.pwMsg = ''; render(); return; }
+    state.pwErr = ''; state.pwMsg = 'بيتغير...'; render();
+    var salt = uid(), h = hash(nw, salt);
+    rpc('hs_chpass', { p_phone: state.user.phone, p_old_hash: state.user.hash, p_new_salt: salt, p_new_hash: h }).then(function (res) {
+      if (!res || !res.ok) {
+        state.pwErr = (res && res.error === 'bad') ? 'الباسورد الحالي غلط' : 'مش عارف أغيّره — جرب تاني';
+        state.pwMsg = ''; render(); return;
+      }
+      var us = users();
+      us.forEach(function (x) { if (x.id === state.user.id) { x.salt = salt; x.hash = h; } });
+      saveUsers(us);
+      state.user.salt = salt; state.user.hash = h;
+      state.pwCur = ''; state.pwNew = ''; state.pwNew2 = '';
+      state.pwMsg = 'اتغير الباسورد — استخدمه من دلوقتي'; state.pwErr = ''; render();
+    });
+  }
+
   function body() {
+    if (state.tab === 'me') return profileView();
     if (state.tab === 'home') return homeView();
     if (state.tab === 'out') return outView();
     if (state.tab === 'bal') return balView();
@@ -719,6 +811,26 @@
     document.querySelectorAll('[data-cat]').forEach(function (b) { b.onclick = function () { var c = b.getAttribute('data-cat'); state.cat = state.cat === c ? '' : c; state.catOpen = true; state.err = ''; render(); }; });
     if ((el = document.getElementById('toggle-cats'))) el.onclick = function () { state.catOpen = !state.catOpen; render(); };
     if ((el = document.getElementById('share'))) el.onclick = function () { shareApp(); };
+    if ((el = document.getElementById('menu'))) el.onclick = function (e) { e.stopPropagation(); state.menu = !state.menu; render(); };
+    document.querySelectorAll('[data-act]').forEach(function (b) {
+      b.onclick = function () {
+        var a = b.getAttribute('data-act');
+        state.menu = false;
+        if (a === 'me') { state.tab = 'me'; state.err = ''; state.profMsg = ''; state.profErr = ''; state.pwMsg = ''; state.pwErr = ''; loadProfile(); render(); window.scrollTo(0, 0); return; }
+        if (a === 'share') { render(); shareApp(); return; }
+        if (a === 'logout') {
+          try { localStorage.removeItem(P + 'session'); sessionStorage.removeItem(P + 'session'); } catch (e) {}
+          state.user = null; state.loginPhone = ''; state.loginPass = ''; state.err = ''; render(); return;
+        }
+      };
+    });
+    if ((el = document.getElementById('f-pname'))) el.oninput = function (e) { state.profName = e.target.value; };
+    if ((el = document.getElementById('f-pemail'))) el.oninput = function (e) { state.profEmail = e.target.value; };
+    if ((el = document.getElementById('f-pwcur'))) el.oninput = function (e) { state.pwCur = e.target.value; };
+    if ((el = document.getElementById('f-pwnew'))) el.oninput = function (e) { state.pwNew = e.target.value; };
+    if ((el = document.getElementById('f-pwnew2'))) el.oninput = function (e) { state.pwNew2 = e.target.value; };
+    if ((el = document.getElementById('save-profile'))) el.onclick = saveProfile;
+    if ((el = document.getElementById('save-pass'))) el.onclick = savePass;
     document.querySelectorAll('[data-bucket]').forEach(function (b) {
       b.onclick = function () {
         var parts = b.getAttribute('data-bucket').split(':');
