@@ -620,12 +620,12 @@
     var dayOut = tot(items().filter(function (x) { return dn(x.ts) === t && typ(x) === 'out'; }));
     var dayIn = tot(items().filter(function (x) { return dn(x.ts) === t && typ(x) === 'in'; }));
     var monthOut = tot(items().filter(function (x) { return dn(x.ts).slice(0, 7) === monthKey && typ(x) === 'out'; }));
-    // أقرب استحقاق من «عليّا» و«ليّا» مع بعض — الأقرب بالتاريخ
-    var nd = debts().filter(function (x) { return rem(x) > 0; }).sort(function (a, b) {
-      var ia = dueInfo(a), ib = dueInfo(b);
-      var da = ia ? ia.days : 99999, db = ib ? ib.days : 99999;
-      return da - db;
-    })[0];
+    // أقرب استحقاق من «عليّا» و«ليّا» مع بعض — وكل البنود اللي على نفس اليوم
+    var dueList = debts().filter(function (x) { return rem(x) > 0; }).map(function (x) { return { x: x, i: dueInfo(x) }; });
+    var dated = dueList.filter(function (o) { return !!o.i; }).sort(function (a, b) { return a.i.days - b.i.days; });
+    var nds = [], nearDays = null;
+    if (dated.length) { nearDays = dated[0].i.days; nds = dated.filter(function (o) { return o.i.days === nearDays; }).map(function (o) { return o.x; }); }
+    else nds = dueList.map(function (o) { return o.x; });
     var upcoming = notes().filter(function (x) { var d = memDays(x); return d !== null && d >= 0; }).sort(function (a, b) { return memDays(a) - memDays(b); });
     var nn = upcoming[0];
     if (!nn) {
@@ -637,12 +637,15 @@
       '<button class="homerow" data-go="out"><span>صرفت النهارده</span><b>' + money(dayOut) + ' ج.م</b></button>' +
       '<button class="homerow" data-go="in"><span>اللي داخل النهارده</span><b>' + money(dayIn) + ' ج.م</b></button>' +
       '<button class="homerow" data-go="log"><span>صرفت الشهر ده</span><b>' + money(monthOut) + ' ج.م</b></button>';
-    if (nd) {
-      var di = dueInfo(nd);
-      var amount = num(nd.monthly) > 0 ? Math.min(num(nd.monthly), rem(nd)) : rem(nd);
-      var sideTxt = sideOf(nd) === 'them' ? 'ليّا' : 'عليّا';
-      h += '<button class="homerow tall" data-go="debt"><span>أقرب قسط جاي<br><small>' + esc(sideTxt) + ' · ' + esc(nd.name) + ' · ' + money(amount) + ' ج.م' +
-        (di ? ' · ' + esc(daysTxt(di.days)) : '') + '</small></span><b>' + (di ? esc(dmy(di.date)) : '') + '</b></button>';
+    if (nds.length) {
+      var di = dueInfo(nds[0]);
+      var multi = nds.length > 1;
+      var lines = nds.map(function (x) {
+        var amount = num(x.monthly) > 0 ? Math.min(num(x.monthly), rem(x)) : rem(x);
+        return esc(sideOf(x) === 'them' ? 'ليّا' : 'عليّا') + ' · ' + esc(x.name) + ' · ' + money(amount) + '&nbsp;ج.م';
+      }).join('<br>');
+      h += '<button class="homerow tall" data-go="debt"><span>أقرب قسط جاي' + (multi ? ' (' + (nds.length === 2 ? 'بندين' : nds.length + ' بنود') + ')' : '') +
+        '<br><small>' + lines + (di ? '<br>' + esc(daysTxt(di.days)) : '') + '</small></span><b>' + (di ? esc(dmy(di.date)) : '') + '</b></button>';
     } else {
       h += '<button class="homerow" data-go="debt"><span>أقرب قسط جاي</span><b>مفيش</b></button>';
     }
