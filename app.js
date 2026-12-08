@@ -6,7 +6,7 @@
   var VAPID = 'BLecuCnbzrWnhxPgY19dd4QqJ2VCAdCUwTLprVsWb76XPtTIOwvQ1wKDF6uLHUs6UAmMC_tY6EXEb9MxdDr_wwM';
   var SWFILE = 'sw.js';
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'home', cat: '', catOpen: false, shareMsg: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', mLead: '5', editId: '', debtBucket: 'cash', dDom: '', dCount: '', dLead: '5', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '', menu: false, profName: '', profEmail: '', profMsg: '', profErr: '', pwCur: '', pwNew: '', pwNew2: '', pwMsg: '', pwErr: '' };
+  var state = { user: null, tab: 'home', cat: '', catOpen: false, shareMsg: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', mLead: '5', editId: '', debtBucket: 'cash', dDom: '', dCount: '', dLead: '5', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '', menu: false, profName: '', profEmail: '', profMsg: '', profErr: '', pwCur: '', pwNew: '', pwNew2: '', pwMsg: '', pwErr: '', countAmt: '', countMsg: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -44,7 +44,7 @@
 
   // ---- data ----
   function dataKey(id) { return 'u:' + id + ':money'; }
-  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; return d; }
+  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; return d; }
   function setData(d) { write(dataKey(state.user.id), d); if (typeof syncPush === 'function') syncPush(); }
   // مرة واحدة: «كافية» القديمة تبقى «كافيه» (بموافقة أسامة) — من غير أي تغيير تاني في المدخل
   function fixCats() {
@@ -235,12 +235,19 @@
   })();
 
   function mergeState(a, b) {
-    var out = { items: [], debts: [], notes: [], tomb: {} }, seen = {}, seenD = {}, seenN = {};
+    var out = { items: [], debts: [], notes: [], counts: [], tomb: {} }, seen = {}, seenD = {}, seenN = {}, seenC = {};
     [b, a].forEach(function (st) {
       if (!st || typeof st !== 'object') return;
       (Array.isArray(st.debts) ? st.debts : []).forEach(function (x) {
         if (!x || !x.id || seenD[x.id]) return;
         seenD[x.id] = 1; out.debts.push(x);
+      });
+    });
+    [b, a].forEach(function (st) {
+      if (!st || typeof st !== 'object') return;
+      (Array.isArray(st.counts) ? st.counts : []).forEach(function (x) {
+        if (!x || !x.id || seenC[x.id]) return;
+        seenC[x.id] = 1; out.counts.push(x);
       });
     });
     [b, a].forEach(function (st) {
@@ -257,6 +264,7 @@
     });
     out.items = out.items.filter(function (x) { return !(out.tomb[x.id] && out.tomb[x.id] >= (x.upd || 0)); });
     out.debts = out.debts.filter(function (x) { return !(out.tomb[x.id] && out.tomb[x.id] >= (x.upd || 0)); });
+    out.counts = out.counts.filter(function (x) { return !(out.tomb[x.id] && out.tomb[x.id] >= (x.upd || 0)); });
     out.notes = out.notes.filter(function (x) { return !(out.tomb[x.id] && out.tomb[x.id] >= (x.upd || 0)); });
     out.items.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
     return out;
@@ -562,13 +570,86 @@
     return html;
   }
 
+  // ---- جرد الكاش اليومي ----
+  function cashAsOf(day) {
+    var t = 0;
+    items().forEach(function (x) {
+      if (dn(x.ts) > day) return;
+      var ty = typ(x);
+      if (ty === 'tr') { if (x.to === 'cash') t += num(x.amount); if (x.from === 'cash') t -= num(x.amount); }
+      else if (bkey(x) === 'cash') t += (ty === 'in' ? num(x.amount) : -num(x.amount));
+    });
+    return t;
+  }
+  function counts() { return getData().counts.slice().sort(function (a, b) { return a.day < b.day ? 1 : (a.day > b.day ? -1 : 0); }); }
+  function diffOf(counted, expected) {
+    var diff = num(counted) - num(expected), a = Math.abs(diff);
+    return {
+      text: diff === 0 ? 'مطابق' : ((diff > 0 ? 'زيادة ' : 'عجز ') + money(a) + ' ج.م'),
+      style: diff > 0 ? ' style="color:#15803d"' : (diff < 0 ? ' style="color:#b91c1c"' : '')
+    };
+  }
+  function countRow(c) {
+    var exp = cashAsOf(c.day), dl = diffOf(c.counted, exp);
+    var ctrl = state.delId === c.id
+      ? '<button class="tiny rowdel" data-cdel-confirm="' + esc(c.id) + '">تأكيد</button>'
+      : '<button class="tiny" data-cdel="' + esc(c.id) + '" aria-label="حذف">🗑️</button>';
+    var dshort = c.day.slice(5, 7) + '-' + c.day.slice(8, 10);
+    if (c.day.slice(0, 4) !== today().slice(0, 4)) dshort = c.day;
+    return '<div class="row" style="display:block">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+      '<b style="font-size:14px">' + esc(dshort) + '</b>' +
+      '<span class="amt"' + dl.style + '>' + esc(dl.text) + '</span>' + ctrl + '</div>' +
+      '<small style="display:block;margin-top:2px;font-size:11.5px;color:#6b7280">معايا ' + money(c.counted) + ' · المفروض ' + money(exp) + '</small>' +
+      '</div>';
+  }
+  function countView() {
+    var day = today(), exp = cashAsOf(day);
+    var mine = counts().filter(function (c) { return c.day === day; })[0];
+    var html = '<div class="card"><h2>جرد الكاش</h2><p class="intro">اكتب اللي معاك في جيبك فعلاً، ونقولك عجز ولا زيادة</p>' +
+      '<div class="box"><p class="ttl">جرد ' + esc(day) + '</p>' +
+      '<div class="balrow"><span>المفروض</span><b style="white-space:nowrap">' + money(exp) + ' ج.م</b></div>' +
+      field('معايا كام؟', 'count', state.countAmt, 'مثال: 2000') +
+      (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
+      (state.countMsg ? '<p class="okmsg">' + esc(state.countMsg) + '</p>' : '') +
+      '<button class="btn" id="add-count">سجل الجرد</button>';
+    if (mine) {
+      var dl = diffOf(mine.counted, exp);
+      html += '<p class="okline">جرد النهارده: معايا <span style="white-space:nowrap">' + money(mine.counted) + ' ج.م</span><span' + dl.style + ' style="white-space:nowrap"> · ' + esc(dl.text) + '</span></p>';
+    }
+    html += '</div><p class="sidehead">سجل الجرد</p>';
+    var list = counts();
+    html += (list.length ? list.map(countRow).join('') : '<p class="fine">مفيش جرد مسجل لسه</p>');
+    return html + '</div>';
+  }
+  function saveCount() {
+    var raw = String(state.countAmt == null ? '' : state.countAmt).trim();
+    if (!raw) { state.err = 'اكتب المبلغ اللي معاك'; state.countMsg = ''; render(); return; }
+    var v = num(raw), day = today(), d = getData();
+    if (!(v >= 0)) { state.err = 'المبلغ مش مظبوط'; state.countMsg = ''; render(); return; }
+    var ex = d.counts.filter(function (c) { return c.day === day; })[0];
+    if (ex) { ex.counted = v; ex.upd = Date.now(); }
+    else d.counts.push({ id: uid(), day: day, counted: v, upd: Date.now() });
+    setData(d);
+    var diff = v - cashAsOf(day);
+    state.countAmt = ''; state.err = '';
+    state.countMsg = 'اتسجل ✓';
+    render();
+  }
+  function delCount(id) {
+    var d = getData();
+    d.counts = d.counts.filter(function (c) { return c.id !== id; });
+    d.tomb[id] = Date.now();
+    setData(d);
+  }
+
   function balView() {
     var rows = [['insta', 'انستا'], ['cash', 'كاش'], ['hand', 'نقدي']];
     return '<div class="card"><h2>الرصيد</h2><p class="intro">انت معاك</p>' +
       rows.map(function (r) { return '<div class="balrow"><span>' + r[1] + '</span><b>' + money(balOf(r[0])) + ' ج.م</b></div>'; }).join('') +
       '<p class="total">الإجمالي: ' + money(balTotal()) + ' ج.م</p>' +
       '<button class="btn trbtn" id="open-tr">' + (state.trOpen ? 'إلغاء التحويل' : 'تحويل بين البنود') + '</button>' +
-      (state.trOpen ? trForm() : '') + '</div>';
+      (state.trOpen ? trForm() : '') + '</div>' + countView();
   }
 
   function trForm() {
@@ -981,6 +1062,18 @@
       render();
     };
     if ((el = document.getElementById('f-amount'))) el.oninput = function (e) { state.amount = e.target.value; };
+    if ((el = document.getElementById('f-count'))) el.oninput = function (e) { state.countAmt = e.target.value; };
+    if ((el = document.getElementById('add-count'))) el.onclick = function () { saveCount(); };
+    document.querySelectorAll('[data-cdel]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-cdel');
+        state.delId = id; render();
+        setTimeout(function () { if (state.delId === id) { state.delId = ''; render(); } }, 5000);
+      };
+    });
+    document.querySelectorAll('[data-cdel-confirm]').forEach(function (b) {
+      b.onclick = function () { delCount(b.getAttribute('data-cdel-confirm')); state.delId = ''; render(); };
+    });
     if ((el = document.getElementById('f-note'))) el.oninput = function (e) { state.note = e.target.value; };
     if ((el = document.getElementById('f-inc'))) el.oninput = function (e) { state.incAmount = e.target.value; };
     if ((el = document.getElementById('f-incnote'))) el.oninput = function (e) { state.incNote = e.target.value; };
