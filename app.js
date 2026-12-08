@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var P = 'hisabi:';
-  var CATS = ['سيارة', 'أكل', 'كافية', 'ملابس', 'تليفون', 'شحن رصيد', 'غير ذلك'];
+  var CATS = ['سيارة', 'مواصلات', 'أكل', 'كافية', 'ملابس', 'تليفون', 'شحن رصيد', 'غير ذلك'];
   var BUCKETS = [['cash', 'كاش'], ['hand', 'نقدي'], ['insta', 'انستا']];
   var VAPID = 'BLecuCnbzrWnhxPgY19dd4QqJ2VCAdCUwTLprVsWb76XPtTIOwvQ1wKDF6uLHUs6UAmMC_tY6EXEb9MxdDr_wwM';
   var SWFILE = 'sw.js';
