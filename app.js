@@ -661,14 +661,20 @@
       '<p class="okline" style="margin:0 0 6px">' + moveLine(day, null) + '</p>' +
       '<p class="fine" style="margin:0 0 10px">«المفروض» = رصيد الخزنة التراكمي لحد اليوم ده، مش حركة اليوم لوحده</p>';
     CK.forEach(function (bk) {
-      var k = bk[0], label = bk[1], exp = bucketAsOf(day, k), m = dayMove(day, k);
-      html += field(label + ' — المفروض ' + money(exp) + ' ج.م', 'cnt' + k, state['cnt' + k], 'اكتب اللي معاك فعلاً');
-      if (m.in || m.out) html += '<p class="fine" style="margin:-8px 0 10px">' + moveLine(day, k) + '</p>';
+      html += field(bk[1], 'cnt' + bk[0], state['cnt' + bk[0]], 'اكتب اللي معاك فعلاً');
     });
     html += (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
-      (state.countMsg ? '<p class="okmsg">' + esc(state.countMsg) + '</p>' : '') +
-      '<button class="btn" id="add-count">' + (rec ? 'حفظ تعديل الجرد' : 'سجل الجرد') + '</button>' +
-      (day !== today() ? '<button class="tiny" id="count-today" style="width:100%;margin-top:8px">رجوع لجرد النهارده</button>' : '') +
+      '<button class="btn" id="add-count">' + (rec && !rec.skip ? 'حفظ تعديل الجرد' : 'سجل الجرد') + '</button>';
+    if (rec && !rec.skip) {
+      var parts = CK.map(function (bk) {
+        var k = bk[0], v = rec[k];
+        if (v === null || v === undefined || v === '') return '';
+        var dl = diffOf(v, bucketAsOf(day, k));
+        return '<span style="white-space:nowrap;color:' + dl.color + '">' + bk[1] + ' ' + esc(dl.text) + '</span>';
+      }).filter(function (x) { return !!x; });
+      if (parts.length) html += '<p class="fine" style="margin:10px 0 0;font-weight:700">النتيجة:<br>' + parts.join('<br>') + '</p>';
+    }
+    html += (day !== today() ? '<button class="tiny" id="count-today" style="width:100%;margin-top:8px">رجوع لجرد النهارده</button>' : '') +
       '</div><p class="sidehead">سجل الأيام</p>';
     var days = daysToShow();
     html += (days.length ? days.map(countDayRow).join('') : '<p class="fine">مفيش أيام لسه</p>');

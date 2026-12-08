@@ -60,7 +60,7 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 .navbtn.on{color:#0f6b3d;background:#eaf5ee}
 .navbtn.on .navic{transform:translateY(-1px)}
 .navbtn{min-width:0}
-.navtx{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.navtx{font-size:9px;letter-spacing:-0.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .navic svg{width:19px;height:19px}
 .memtap{flex:1;display:flex;flex-direction:column;gap:2px;align-items:flex-start;border:0;background:none;padding:2px 0;font-family:inherit;text-align:start;color:#1b2a41}
 .memtap b{font-size:14px;font-weight:700;line-height:1.35}
@@ -71,7 +71,7 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 .chip.past{background:#e5e7eb;color:#4b5563}
 .bottomnav{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .bottomnav::-webkit-scrollbar{display:none}
-.navbtn{flex:1 1 0;min-width:0;padding:5px 1px}
+.navbtn{flex:1 1 0;min-width:0;padding:5px 0}
 .hometap{width:100%;border:0;background:none;font-family:inherit;padding:0;text-align:center}
 .bigtotal{font-size:27px;font-weight:800;color:#0f6b3d;margin:4px 0 10px}
 .homerow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:#f2f8f3;border:0;border-radius:12px;padding:12px;margin-top:8px;font-family:inherit;font-size:14px;color:#1b2a41;text-align:start}
