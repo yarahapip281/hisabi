@@ -6,7 +6,7 @@
   var VAPID = 'BLecuCnbzrWnhxPgY19dd4QqJ2VCAdCUwTLprVsWb76XPtTIOwvQ1wKDF6uLHUs6UAmMC_tY6EXEb9MxdDr_wwM';
   var SWFILE = 'sw.js';
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'home', cat: '', catOpen: false, shareMsg: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', mLead: '5', editId: '', debtBucket: 'cash', dDom: '', dCount: '', dLead: '5', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '', menu: false, profName: '', profEmail: '', profMsg: '', profErr: '', pwCur: '', pwNew: '', pwNew2: '', pwMsg: '', pwErr: '', cntcash: '', cnthand: '', cntinsta: '', countDay: '', countMsg: '' };
+  var state = { user: null, tab: 'home', cat: '', catOpen: false, shareMsg: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', mLead: '5', editId: '', debtBucket: 'cash', dDom: '', dCount: '', dLead: '5', debtEdit: '', edName: '', edTotal: '', edPaid: '', edDue: '', edMonthly: '', edCount: '', edDom: '', edLead: '5', dErr: '', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '', menu: false, profName: '', profEmail: '', profMsg: '', profErr: '', pwCur: '', pwNew: '', pwNew2: '', pwMsg: '', pwErr: '', cntcash: '', cnthand: '', cntinsta: '', countDay: '', countMsg: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -158,10 +158,24 @@
     d.debts.push(Object.assign({ id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), upd: Date.now() }, row));
     setData(d);
   }
+  // تعديل بند موجود: بيغيّر خاناته بس، والحركات المسجلة قبل كده (الدفعات في الخارج/الوارد) مابتتمسحش
+  function updateDebt(id, row) {
+    var d = getData();
+    (d.debts || []).forEach(function (y) {
+      if (y.id !== id) return;
+      Object.keys(row).forEach(function (k) { y[k] = row[k]; });
+      y.upd = Date.now();
+    });
+    setData(d);
+  }
   function delDebt(id) {
     var d = getData();
     d.debts = (d.debts || []).filter(function (x) { return x.id !== id; });
     d.tomb[id] = Date.now();
+    // لو البند اتحذف: حركات السداد اللي عليه تفضل حركة عادية (الفلوس اتحركت فعلاً)، بس تتشال منها علامة البند
+    (d.items || []).forEach(function (it) {
+      if (it && it.debtId === id) { delete it.debtId; delete it.debtStep; delete it.debtPrevDue; it.upd = Date.now(); }
+    });
     setData(d);
   }
   function settle(x) {
@@ -180,14 +194,25 @@
       }
     });
     // mirror into الخارج / الوارد so the two screens agree
-    d.items.unshift({ id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), upd: Date.now(), type: sideOf(x) === 'me' ? 'out' : 'in', amount: step, cat: sideOf(x) === 'me' ? 'التزامات' : 'وارد', bucket: state.debtBucket || 'cash', note: x.name });
+    d.items.unshift({ id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), upd: Date.now(), type: sideOf(x) === 'me' ? 'out' : 'in', amount: step, cat: sideOf(x) === 'me' ? 'التزامات' : 'وارد', bucket: state.debtBucket || 'cash', note: x.name, debtId: x.id, debtStep: step, debtPrevDue: due });
     setData(d);
     return step;
   }
   function del(id) {
     var d = getData();
+    var it = (d.items || []).filter(function (x) { return x.id === id; })[0];
     d.items = d.items.filter(function (x) { return x.id !== id; });
     d.tomb[id] = Date.now();
+    // حركة كانت سداد لبند؟ البند يرجع لحالته قبل السداد (المتبقي يزيد، والحالة ترجع مستحق)
+    if (it && it.debtId) {
+      (d.debts || []).forEach(function (y) {
+        if (y.id !== it.debtId) return;
+        y.paid = Math.max(0, num(y.paid) - num(it.debtStep || it.amount));
+        if (num(y.count) > 0) y.paidCount = Math.max(0, num(y.paidCount || 0) - 1);
+        if (it.debtPrevDue) y.due = it.debtPrevDue;
+        y.upd = Date.now();
+      });
+    }
     setData(d);
   }
 
@@ -234,62 +259,116 @@
     return { set: set };
   })();
 
+  // ---- دمج الجهازين ----
+  function sigOf(d) {
+    function one(a) { return (a || []).map(function (x) { return String(x && x.id) + ':' + num(x && x.upd); }).sort().join(','); }
+    if (!d) return '';
+    return one(d.items) + '|' + one(d.debts) + '|' + one(d.notes) + '|' + one(d.counts);
+  }
+  // كل سجل ليه رقم لوحده، فالدمج بيضم اللي على الجهاز واللي على السيرفر.
+  // لو نفس السجل اتعدل في مكانين: الأحدث بالتوقيت (upd) هو اللي يكسب.
+  // المحذوف بيتسجل في tomb — وأي جهاز قديم بيسحب الأول، فمايقدرش يرجّعه.
   function mergeState(a, b) {
-    var out = { items: [], debts: [], notes: [], counts: [], tomb: {} }, seen = {}, seenD = {}, seenN = {}, seenC = {};
-    [b, a].forEach(function (st) {
+    var out = { items: [], debts: [], notes: [], counts: [], tomb: {} };
+    var idx = { items: {}, debts: {}, notes: {}, counts: {} };
+    function add(kind, x, isRemote) {
+      if (!x || !x.id) return;
+      var cur = idx[kind][x.id];
+      if (!cur) { idx[kind][x.id] = { v: x }; return; }
+      var nu = num(x.upd || x.ts || 0), cu = num(cur.v.upd || cur.v.ts || 0);
+      if (nu > cu || (nu === cu && isRemote)) cur.v = x;
+    }
+    [a, b].forEach(function (st) {
       if (!st || typeof st !== 'object') return;
-      (Array.isArray(st.debts) ? st.debts : []).forEach(function (x) {
-        if (!x || !x.id || seenD[x.id]) return;
-        seenD[x.id] = 1; out.debts.push(x);
+      ['items', 'debts', 'notes', 'counts'].forEach(function (kind) {
+        (Array.isArray(st[kind]) ? st[kind] : []).forEach(function (x) { add(kind, x, st === b); });
+      });
+      Object.keys(st.tomb || {}).forEach(function (k) { out.tomb[k] = Math.max(num(out.tomb[k] || 0), num(st.tomb[k] || 0)); });
+    });
+    ['items', 'debts', 'notes', 'counts'].forEach(function (kind) {
+      Object.keys(idx[kind]).forEach(function (id) {
+        var x = idx[kind][id].v;
+        if (out.tomb[id] && num(out.tomb[id]) >= num(x.upd || x.ts || 0)) return;
+        out[kind].push(x);
       });
     });
-    [b, a].forEach(function (st) {
-      if (!st || typeof st !== 'object') return;
-      (Array.isArray(st.counts) ? st.counts : []).forEach(function (x) {
-        if (!x || !x.id || seenC[x.id]) return;
-        seenC[x.id] = 1; out.counts.push(x);
-      });
-    });
-    [b, a].forEach(function (st) {
-      if (!st || typeof st !== 'object') return;
-      (Array.isArray(st.items) ? st.items : []).forEach(function (x) {
-        if (!x || !x.id || seen[x.id]) return;
-        seen[x.id] = 1; out.items.push(x);
-      });
-      (Array.isArray(st.notes) ? st.notes : []).forEach(function (x) {
-        if (!x || !x.id || seenN[x.id]) return;
-        seenN[x.id] = 1; out.notes.push(x);
-      });
-      Object.keys(st.tomb || {}).forEach(function (k) { out.tomb[k] = Math.max(out.tomb[k] || 0, st.tomb[k] || 0); });
-    });
-    out.items = out.items.filter(function (x) { return !(out.tomb[x.id] && out.tomb[x.id] >= (x.upd || 0)); });
-    out.debts = out.debts.filter(function (x) { return !(out.tomb[x.id] && out.tomb[x.id] >= (x.upd || 0)); });
-    out.counts = out.counts.filter(function (x) { return !(out.tomb[x.id] && out.tomb[x.id] >= (x.upd || 0)); });
-    out.notes = out.notes.filter(function (x) { return !(out.tomb[x.id] && out.tomb[x.id] >= (x.upd || 0)); });
     out.items.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
     return out;
   }
-  var pushTimer = null;
+
+  // ---- مزامنة آمنة: اسحب ← ادمج ← ارفع (مفيش رفع بيستبدل من غير سحب) ----
+  var pushTimer = null, syncChain = null, syncWanted = false, lastCycle = 0;
+
   function syncPush() {
     if (!state.user || !state.user.remote) return;
     clearTimeout(pushTimer);
-    pushTimer = setTimeout(function () {
-      rpc('hs_push', { p_user_id: state.user.remote, p_hash: state.user.hash, p_data: getData() })
-        .then(function (res) {
-          if (!res || res.ok === false) SYNCBAR.set('err', 'فشل الرفع — ' + String((res && res.error) || 'مردّش'));
-          else SYNCBAR.set('ok', 'متزامن');
-        });
-    }, 1200);
+    pushTimer = setTimeout(function () { syncCycle(); }, 1200);
   }
-  function syncPull() {
+  function syncPull() { return syncCycle(); }
+
+  function syncCycle(tries) {
     if (!state.user || !state.user.remote) return Promise.resolve(0);
+    if (syncChain) { syncWanted = true; return syncChain; }
+    syncChain = runCycle(tries || 0).then(function (n) {
+      syncChain = null;
+      if (syncWanted) { syncWanted = false; return syncCycle(); }
+      return n;
+    }, function () { syncChain = null; return 0; });
+    return syncChain;
+  }
+
+  function runCycle(tries) {
+    if (!state.user || !state.user.remote) return Promise.resolve(0);
+    var before = sigOf(getData());
     return rpc('hs_pull', { p_user_id: state.user.remote, p_hash: state.user.hash }).then(function (res) {
-      if (!res || !res.ok) { SYNCBAR.set('err', 'فشل السحب — ' + String((res && res.error) || 'مردّش')); return 0; }
+      if (!res) { SYNCBAR.set('err', 'مش قادر أوصل — جرّب تاني'); return 0; }
+      if (res.ok === false) { syncAuthFail(res); return 0; }
+      var revA = num(res.rev || 0);
       var merged = mergeState(getData(), res.data);
-      setData(merged);
-      return merged.items.length;
+      write(dataKey(state.user.id), merged);   // على الجهاز بس — الرفع بعده
+      return rpc('hs_push', { p_user_id: state.user.remote, p_hash: state.user.hash, p_data: merged }).then(function (r2) {
+        if (!r2) { SYNCBAR.set('err', 'مش قادر أوصل — جرّب تاني'); return 0; }
+        if (r2.ok === false) { syncAuthFail(r2); return 0; }
+        // حد تاني رفع في نفس اللحظة؟ اسحب وادمج وارفع تاني
+        if (num(r2.rev || 0) !== revA + 1 && tries < 3) return runCycle(tries + 1);
+        lastCycle = Date.now();
+        SYNCBAR.set('ok', 'متزامن');
+        if (sigOf(merged) !== before) softRender();
+        return merged.items.length;
+      });
     });
   }
+  function softRender() {
+    var a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || '')) {
+      try { a.addEventListener('blur', function () { render(); }, { once: true }); return; } catch (e) {}
+    }
+    render();
+  }
+  // الباسورد اتغير من جهاز تاني؟ رسالة واضحة بدل ما يفضل مش قادر يزامن
+  function syncAuthFail(res) {
+    if (!res || res.ok !== false) return;
+    if (res.error !== 'auth') { SYNCBAR.set('err', 'فشل — ' + String(res.error || 'مردّش')); return; }
+    var ph = (state.user && state.user.phone) || '';
+    var us = users();
+    us.forEach(function (x) { if (x.phone === ph) x.stale = 1; });
+    saveUsers(us);
+    try { localStorage.removeItem(P + 'session'); sessionStorage.removeItem(P + 'session'); } catch (e) {}
+    state.user = null;
+    state.loginPhone = ph;
+    state.loginPass = '';
+    state.err = 'الباسورد اتغير من جهاز تاني — ادخل بالباسورد الجديد';
+    render();
+  }
+  // سحب تاني لما التطبيق يرجع للشاشة أو النت يرجع
+  function autoSync(force) {
+    if (!state.user || !state.user.remote || !navigator.onLine) return;
+    if (!force && Date.now() - lastCycle < 4000) return;
+    syncCycle();
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) autoSync(); });
+  window.addEventListener('focus', function () { autoSync(); });
+  window.addEventListener('online', function () { autoSync(true); });
 
   // ---- one-time move of the مشاويري مصاري entries (same origin) ----
   function migrate() {
@@ -851,9 +930,10 @@
   function debtRow(x) {
     var r = rem(x);
     var side = sideOf(x);
-    var ctrl = state.delId === x.id
-      ? '<button class="tiny rowdel" data-ddel-confirm="' + esc(x.id) + '">تأكيد الحذف</button>'
-      : '<button class="tiny" data-ddel="' + esc(x.id) + '" aria-label="حذف">🗑️</button>';
+    var ctrl = (state.debtEdit === x.id ? '' : '<button class="tiny" data-dedit="' + esc(x.id) + '">تعديل</button>') +
+      (state.delId === x.id
+        ? '<button class="tiny rowdel" data-ddel-confirm="' + esc(x.id) + '">تأكيد الحذف</button>'
+        : '<button class="tiny" data-ddel="' + esc(x.id) + '" aria-label="حذف">🗑️</button>');
     var dom = domOf(x), info = dueInfo(x), left = instLeft(x);
     var line2 = '';
     if (r > 0) {
@@ -870,7 +950,26 @@
       (line2 ? '<small>' + esc(line2) + '</small>' : '') +
       (line3 ? '<small>' + line3 + '</small>' : '<small>من غير تاريخ</small>') +
       '<small>الكلي ' + money(x.total) + ' · دفع ' + money(x.paid) + ' · الباقي ' + money(r) + ' ج.م</small></div>' +
-      (r > 0 ? '<button class="tiny settle" data-settle="' + esc(x.id) + '">' + (side === 'me' ? 'سدّدت' : 'استلمت') + '</button>' : '') + ctrl + '</div>';
+      (r > 0 ? '<button class="tiny settle" data-settle="' + esc(x.id) + '">' + (side === 'me' ? 'سدّدت' : 'استلمت') + '</button>' : '') + ctrl + '</div>' +
+      (state.debtEdit === x.id ? debtEditForm(x) : '');
+  }
+
+  function debtEditForm(x) {
+    return '<div class="box editbox">' +
+      '<p class="ttl">تعديل: ' + esc(x.name) + '</p>' +
+      field('الاسم أو الجهة', 'edname', state.edName, 'مثال: محمد / شركة') +
+      field('المبلغ الكلي', 'edtotal', state.edTotal, '0') +
+      field('المدفوع منه', 'edpaid', state.edPaid, '0') +
+      field('تاريخ الاستحقاق', 'eddue', state.edDue, '', 'date') +
+      field('القسط الشهري (اختياري)', 'edmonthly', state.edMonthly, '0') +
+      field('عدد الأقساط (اختياري)', 'edcount', state.edCount, 'مثال: 10') +
+      field('يوم الاستحقاق في الشهر (1-28)', 'eddom', state.edDom, 'مثال: 20') +
+      field('فكّرني قبلها بكام يوم', 'edlead', state.edLead, '5') +
+      '<p class="fine">الباقي بعد التعديل: <b id="edprev">' + money(Math.max(0, num(state.edTotal) - num(state.edPaid))) + '</b> ج.م · الدفعات اللي اتسجلت قبل كده زي ما هي</p>' +
+      (state.dErr ? '<p class="err">' + esc(state.dErr) + '</p>' : '') +
+      '<div class="buckets" style="grid-template-columns:repeat(2,1fr)">' +
+      '<button class="btn" id="save-debt">حفظ التعديل</button>' +
+      '<button class="tab" id="cancel-debt">إلغاء</button></div></div>';
   }
 
   function rowHtml(x) {
@@ -936,7 +1035,7 @@
       var u = phone(state.loginPhone), p = state.loginPass;
       if (!u) return fail('اكتب رقم تليفون مصري صح (01xxxxxxxxx)');
       var user = users().filter(function (x) { return x.phone === u; })[0];
-      if (user && hash(p, user.salt) === user.hash) {
+      if (user && !user.stale && hash(p, user.salt) === user.hash) {
         setSession({ userId: user.id }, state.remember);
         state.user = user; state.err = ''; render();
         if (user.remote) syncPull().then(function () { render(); });
@@ -949,8 +1048,9 @@
         var h = hash(p, res.salt);
         return rpc('hs_login', { p_phone: u, p_hash: h }).then(function (r2) {
           if (!r2 || !r2.ok) { state.err = 'الرقم أو الباسورد غلط'; render(); return; }
-          var nu = { id: 'u' + Date.now().toString(36), name: r2.name || u, phone: u, salt: res.salt, hash: h, role: 'owner', remote: r2.user_id, createdAt: Date.now() };
-          saveUsers(users().concat([nu]));
+          var old = users().filter(function (x) { return x.phone === u; })[0];
+          var nu = { id: (old && old.id) || ('u' + Date.now().toString(36)), name: r2.name || u, phone: u, salt: res.salt, hash: h, role: 'owner', remote: r2.user_id, createdAt: (old && old.createdAt) || Date.now() };
+          saveUsers(users().filter(function (x) { return x.phone !== u; }).concat([nu]));
           setSession({ userId: nu.id }, state.remember);
           state.user = nu; state.err = ''; render();
           syncPull().then(function () { render(); });
@@ -1099,6 +1199,50 @@
         setTimeout(function () { if (state.delId === id) { state.delId = ''; render(); } }, 5000);
       };
     });
+    document.querySelectorAll('[data-dedit]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-dedit');
+        var x = debts().filter(function (y) { return y.id === id; })[0];
+        if (!x) return;
+        state.debtEdit = id; state.dErr = ''; state.delId = '';
+        state.edName = x.name || '';
+        state.edTotal = money(x.total);
+        state.edPaid = money(x.paid);
+        state.edDue = x.due || '';
+        state.edMonthly = num(x.monthly) > 0 ? money(x.monthly) : '';
+        state.edCount = num(x.count) > 0 ? String(num(x.count)) : '';
+        state.edDom = domOf(x) ? String(domOf(x)) : '';
+        state.edLead = String(leadOf(x));
+        render();
+      };
+    });
+    function updPrev() { var e2 = document.getElementById('edprev'); if (e2) e2.textContent = money(Math.max(0, num(state.edTotal) - num(state.edPaid))); }
+    if ((el = document.getElementById('f-edname'))) el.oninput = function (e) { state.edName = e.target.value; };
+    if ((el = document.getElementById('f-edtotal'))) el.oninput = function (e) { state.edTotal = e.target.value; updPrev(); };
+    if ((el = document.getElementById('f-edpaid'))) el.oninput = function (e) { state.edPaid = e.target.value; updPrev(); };
+    if ((el = document.getElementById('f-eddue'))) el.onchange = function (e) { state.edDue = e.target.value; };
+    if ((el = document.getElementById('f-edmonthly'))) el.oninput = function (e) { state.edMonthly = e.target.value; };
+    if ((el = document.getElementById('f-edcount'))) el.oninput = function (e) { state.edCount = e.target.value; };
+    if ((el = document.getElementById('f-eddom'))) el.oninput = function (e) { state.edDom = e.target.value; };
+    if ((el = document.getElementById('f-edlead'))) el.oninput = function (e) { state.edLead = e.target.value; };
+    if ((el = document.getElementById('save-debt'))) el.onclick = function () {
+      var id = state.debtEdit;
+      if (!id) return;
+      var nm = String(state.edName || '').trim();
+      var total = num(state.edTotal), paid = num(state.edPaid);
+      if (!nm) { state.dErr = 'اكتب اسم البند'; render(); return; }
+      if (!(total > 0)) { state.dErr = 'اكتب المبلغ الكلي'; render(); return; }
+      if (paid < 0) { state.dErr = 'المدفوع مش بالسالب'; render(); return; }
+      if (paid > total) { state.dErr = 'المدفوع أكبر من المبلغ الكلي'; render(); return; }
+      var dom = String(state.edDom || '').trim() === '' ? 0 : num(state.edDom);
+      if (dom && (dom < 1 || dom > 28)) { state.dErr = 'يوم الاستحقاق من 1 لـ 28'; render(); return; }
+      var cnt = String(state.edCount || '').trim() === '' ? 0 : num(state.edCount);
+      var lead = String(state.edLead || '').trim() === '' ? 5 : num(state.edLead);
+      updateDebt(id, { name: nm, total: total, paid: paid, due: state.edDue || '', monthly: num(state.edMonthly), count: cnt, dom: dom, lead: lead });
+      state.debtEdit = ''; state.dErr = '';
+      render();
+    };
+    if ((el = document.getElementById('cancel-debt'))) el.onclick = function () { state.debtEdit = ''; state.dErr = ''; render(); };
     document.querySelectorAll('[data-ddel]').forEach(function (b) {
       b.onclick = function () {
         var id = b.getAttribute('data-ddel');
@@ -1249,7 +1393,8 @@
       if (u) state.user = u;
     }
     render();
-    if (state.user && state.user.remote) syncPull().then(function () { return pushQuiet(); }).then(function () { fixCats(); render(); });
+    if (state.user && state.user.remote) { fixCats(); syncCycle().then(function () { return pushQuiet(); }).then(function () { render(); }); }
+    else if (state.user) { fixCats(); }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   }
   boot();
