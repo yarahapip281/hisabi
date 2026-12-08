@@ -626,15 +626,22 @@
     var rec = countOf(day);
     var head = '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px">' +
       '<b style="font-size:14px">' + esc(shortDay(day)) + '</b>';
+    var ctrl = rec ? (state.delId === rec.id
+      ? '<button class="tiny rowdel" data-cdel-confirm="' + esc(rec.id) + '">تأكيد</button>'
+      : '<button class="tiny" data-cdel="' + esc(rec.id) + '" aria-label="حذف">🗑️</button>') : '';
     if (!rec) {
       return '<div class="row" style="display:block">' + head +
         '<span class="chip past">مستني</span>' +
-        '<button class="tiny" data-cedit="' + esc(day) + '" style="font-size:12px">سجل</button></div>' +
+        '<button class="tiny" data-cedit="' + esc(day) + '" style="font-size:12px">سجل</button>' +
+        '<button class="tiny" data-cskip="' + esc(day) + '" style="font-size:12px">عدّي</button></div>' +
         '<small style="display:block;margin-top:3px;font-size:11.5px;color:#6b7280">اليوم ده لسه ما اتجردش</small></div>';
     }
-    var ctrl = state.delId === rec.id
-      ? '<button class="tiny rowdel" data-cdel-confirm="' + esc(rec.id) + '">تأكيد</button>'
-      : '<button class="tiny" data-cdel="' + esc(rec.id) + '" aria-label="حذف">🗑️</button>';
+    if (rec.skip) {
+      return '<div class="row" style="display:block">' + head +
+        '<span class="chip past">متخطي</span>' +
+        '<button class="tiny" data-cedit="' + esc(day) + '" style="font-size:12px">سجل</button>' + ctrl + '</div>' +
+        '<small style="display:block;margin-top:3px;font-size:11.5px;color:#6b7280">اتخطى — مش هيتحسب جرد</small></div>';
+    }
     head += '<button class="tiny" data-cedit="' + esc(day) + '" style="font-size:12px">تعديل</button>' + ctrl + '</div>';
     var lines = CK.map(function (bk) {
       var k = bk[0], label = bk[1], v = rec[k];
@@ -679,12 +686,18 @@
     if (!any) { state.err = 'اكتب على الأقل رقم واحد'; state.countMsg = ''; render(); return; }
     var d = getData();
     var ex = d.counts.filter(function (c) { return c.day === day; })[0];
-    if (ex) { ex.cash = vals.cash; ex.hand = vals.hand; ex.insta = vals.insta; ex.upd = Date.now(); }
+    if (ex) { ex.cash = vals.cash; ex.hand = vals.hand; ex.insta = vals.insta; ex.skip = false; ex.upd = Date.now(); }
     else d.counts.push({ id: uid(), day: day, cash: vals.cash, hand: vals.hand, insta: vals.insta, upd: Date.now() });
     setData(d);
     state.err = ''; state.countMsg = 'اتسجل ✓';
     CK.forEach(function (bk) { state['cnt' + bk[0]] = ''; });
     render();
+  }
+  function skipDay(day) {
+    var d = getData();
+    if (d.counts.some(function (c) { return c.day === day; })) return;
+    d.counts.push({ id: uid(), day: day, skip: true, cash: null, hand: null, insta: null, upd: Date.now() });
+    setData(d);
   }
   function delCount(id) {
     var d = getData();
@@ -1127,6 +1140,15 @@
         });
         render();
         try { window.scrollTo(0, 0); } catch (e) {}
+      };
+    });
+    document.querySelectorAll('[data-cskip]').forEach(function (b) {
+      b.onclick = function () {
+        var day = b.getAttribute('data-cskip');
+        skipDay(day);
+        if (state.countDay === day) state.countDay = '';
+        state.err = ''; state.countMsg = '';
+        render();
       };
     });
     if ((el = document.getElementById('count-today'))) el.onclick = function () {
