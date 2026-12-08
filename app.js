@@ -6,7 +6,7 @@
   var VAPID = 'BLecuCnbzrWnhxPgY19dd4QqJ2VCAdCUwTLprVsWb76XPtTIOwvQ1wKDF6uLHUs6UAmMC_tY6EXEb9MxdDr_wwM';
   var SWFILE = 'sw.js';
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'home', cat: '', catOpen: false, shareMsg: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', mLead: '5', editId: '', debtBucket: 'cash', dDom: '', dCount: '', dLead: '5', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '', menu: false, profName: '', profEmail: '', profMsg: '', profErr: '', pwCur: '', pwNew: '', pwNew2: '', pwMsg: '', pwErr: '', countAmt: '', countMsg: '' };
+  var state = { user: null, tab: 'home', cat: '', catOpen: false, shareMsg: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', mLead: '5', editId: '', debtBucket: 'cash', dDom: '', dCount: '', dLead: '5', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '', menu: false, profName: '', profEmail: '', profMsg: '', profErr: '', pwCur: '', pwNew: '', pwNew2: '', pwMsg: '', pwErr: '', cntcash: '', cnthand: '', cntinsta: '', countDay: '', countMsg: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -570,70 +570,97 @@
     return html;
   }
 
-  // ---- جرد الكاش اليومي ----
-  function cashAsOf(day) {
+  // ---- جرد الخزنة اليومي: كاش / نقدي / انستا ----
+  var CK = [['cash', 'كاش'], ['hand', 'نقدي'], ['insta', 'انستا']];
+  function bucketAsOf(day, k) {
     var t = 0;
     items().forEach(function (x) {
       if (dn(x.ts) > day) return;
       var ty = typ(x);
-      if (ty === 'tr') { if (x.to === 'cash') t += num(x.amount); if (x.from === 'cash') t -= num(x.amount); }
-      else if (bkey(x) === 'cash') t += (ty === 'in' ? num(x.amount) : -num(x.amount));
+      if (ty === 'tr') { if (x.to === k) t += num(x.amount); if (x.from === k) t -= num(x.amount); }
+      else if (bkey(x) === k) t += (ty === 'in' ? num(x.amount) : -num(x.amount));
     });
     return t;
   }
   function counts() { return getData().counts.slice().sort(function (a, b) { return a.day < b.day ? 1 : (a.day > b.day ? -1 : 0); }); }
+  function countOf(day) { var l = counts().filter(function (c) { return c.day === day; }); return l[0] || null; }
+  function shortDay(day) { return today().slice(0, 4) === day.slice(0, 4) ? (day.slice(5, 7) + '-' + day.slice(8, 10)) : day; }
+  function dayBefore(day, n) {
+    var d = new Date(day + 'T12:00:00');
+    d.setDate(d.getDate() - n);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function daysToShow() {
+    var seen = {}, out = [], t = today();
+    counts().forEach(function (c) { if (c && c.day && !seen[c.day]) { seen[c.day] = 1; out.push(c.day); } });
+    for (var i = 0; i < 7; i++) { var d = dayBefore(t, i); if (!seen[d]) { seen[d] = 1; out.push(d); } }
+    return out.sort(function (a, b) { return a < b ? 1 : (a > b ? -1 : 0); });
+  }
   function diffOf(counted, expected) {
     var diff = num(counted) - num(expected), a = Math.abs(diff);
     return {
       text: diff === 0 ? 'مطابق' : ((diff > 0 ? 'زيادة ' : 'عجز ') + money(a) + ' ج.م'),
-      style: diff > 0 ? ' style="color:#15803d"' : (diff < 0 ? ' style="color:#b91c1c"' : '')
+      color: diff > 0 ? '#15803d' : (diff < 0 ? '#b91c1c' : '#6b7280')
     };
   }
-  function countRow(c) {
-    var exp = cashAsOf(c.day), dl = diffOf(c.counted, exp);
-    var ctrl = state.delId === c.id
-      ? '<button class="tiny rowdel" data-cdel-confirm="' + esc(c.id) + '">تأكيد</button>'
-      : '<button class="tiny" data-cdel="' + esc(c.id) + '" aria-label="حذف">🗑️</button>';
-    var dshort = c.day.slice(5, 7) + '-' + c.day.slice(8, 10);
-    if (c.day.slice(0, 4) !== today().slice(0, 4)) dshort = c.day;
-    return '<div class="row" style="display:block">' +
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
-      '<b style="font-size:14px">' + esc(dshort) + '</b>' +
-      '<span class="amt"' + dl.style + '>' + esc(dl.text) + '</span>' + ctrl + '</div>' +
-      '<small style="display:block;margin-top:2px;font-size:11.5px;color:#6b7280">معايا ' + money(c.counted) + ' · المفروض ' + money(exp) + '</small>' +
-      '</div>';
+  function countDayRow(day) {
+    var rec = countOf(day);
+    var head = '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px">' +
+      '<b style="font-size:14px">' + esc(shortDay(day)) + '</b>';
+    if (!rec) {
+      return '<div class="row" style="display:block">' + head +
+        '<span class="chip past">مستني</span>' +
+        '<button class="tiny" data-cedit="' + esc(day) + '" style="font-size:12px">سجل</button></div>' +
+        '<small style="display:block;margin-top:3px;font-size:11.5px;color:#6b7280">اليوم ده لسه ما اتجردش</small></div>';
+    }
+    var ctrl = state.delId === rec.id
+      ? '<button class="tiny rowdel" data-cdel-confirm="' + esc(rec.id) + '">تأكيد</button>'
+      : '<button class="tiny" data-cdel="' + esc(rec.id) + '" aria-label="حذف">🗑️</button>';
+    head += '<button class="tiny" data-cedit="' + esc(day) + '" style="font-size:12px">تعديل</button>' + ctrl + '</div>';
+    var lines = CK.map(function (bk) {
+      var k = bk[0], label = bk[1], v = rec[k];
+      if (v === null || v === undefined || v === '') {
+        return '<small style="display:block;margin-top:3px;font-size:11.5px;color:#6b7280">' + label + ' · مش مسجل</small>';
+      }
+      var exp = bucketAsOf(day, k), dl = diffOf(v, exp);
+      return '<small style="display:block;margin-top:3px;font-size:11.5px;color:#4b5563">' + label + ' · معايا <b>' + money(v) + '</b> · المفروض ' + money(exp) + ' · <b style="color:' + dl.color + '">' + esc(dl.text) + '</b></small>';
+    }).join('');
+    return '<div class="row" style="display:block">' + head + lines + '</div>';
   }
   function countView() {
-    var day = today(), exp = cashAsOf(day);
-    var mine = counts().filter(function (c) { return c.day === day; })[0];
-    var html = '<div class="card"><h2>جرد الكاش</h2><p class="intro">اكتب اللي معاك في جيبك فعلاً، ونقولك عجز ولا زيادة</p>' +
-      '<div class="box"><p class="ttl">جرد ' + esc(day) + '</p>' +
-      '<div class="balrow"><span>المفروض</span><b style="white-space:nowrap">' + money(exp) + ' ج.م</b></div>' +
-      field('معايا كام؟', 'count', state.countAmt, 'مثال: 2000') +
-      (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
+    var day = state.countDay || today(), rec = countOf(day);
+    var html = '<div class="card"><h2>جرد الخزنة</h2><p class="intro">اكتب اللي معاك فعلاً في كل خزنة، ونقولك عجز ولا زيادة في كل واحدة لوحدها</p>' +
+      '<div class="box"><p class="ttl">جرد ' + esc(day) + '</p>';
+    CK.forEach(function (bk) {
+      var k = bk[0], label = bk[1], exp = bucketAsOf(day, k);
+      html += field(label + ' — المفروض ' + money(exp) + ' ج.م', 'cnt' + k, state['cnt' + k], 'اكتب اللي معاك فعلاً');
+    });
+    html += (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
       (state.countMsg ? '<p class="okmsg">' + esc(state.countMsg) + '</p>' : '') +
-      '<button class="btn" id="add-count">سجل الجرد</button>';
-    if (mine) {
-      var dl = diffOf(mine.counted, exp);
-      html += '<p class="okline">جرد النهارده: معايا <span style="white-space:nowrap">' + money(mine.counted) + ' ج.م</span><span' + dl.style + ' style="white-space:nowrap"> · ' + esc(dl.text) + '</span></p>';
-    }
-    html += '</div><p class="sidehead">سجل الجرد</p>';
-    var list = counts();
-    html += (list.length ? list.map(countRow).join('') : '<p class="fine">مفيش جرد مسجل لسه</p>');
+      '<button class="btn" id="add-count">' + (rec ? 'حفظ تعديل الجرد' : 'سجل الجرد') + '</button>' +
+      (day !== today() ? '<button class="tiny" id="count-today" style="width:100%;margin-top:8px">رجوع لجرد النهارده</button>' : '') +
+      '</div><p class="sidehead">سجل الأيام</p>';
+    var days = daysToShow();
+    html += (days.length ? days.map(countDayRow).join('') : '<p class="fine">مفيش أيام لسه</p>');
     return html + '</div>';
   }
   function saveCount() {
-    var raw = String(state.countAmt == null ? '' : state.countAmt).trim();
-    if (!raw) { state.err = 'اكتب المبلغ اللي معاك'; state.countMsg = ''; render(); return; }
-    var v = num(raw), day = today(), d = getData();
-    if (!(v >= 0)) { state.err = 'المبلغ مش مظبوط'; state.countMsg = ''; render(); return; }
+    var day = state.countDay || today(), vals = {}, any = false, bad = '';
+    CK.forEach(function (bk) {
+      var k = bk[0], raw = String(state['cnt' + k] == null ? '' : state['cnt' + k]).trim();
+      if (!raw) { vals[k] = null; return; }
+      if (!/^[0-9]+([.,][0-9]+)?$/.test(raw)) { if (!bad) bad = 'اكتب رقم صحيح في ' + bk[1]; return; }
+      vals[k] = num(raw); any = true;
+    });
+    if (bad) { state.err = bad; state.countMsg = ''; render(); return; }
+    if (!any) { state.err = 'اكتب على الأقل رقم واحد'; state.countMsg = ''; render(); return; }
+    var d = getData();
     var ex = d.counts.filter(function (c) { return c.day === day; })[0];
-    if (ex) { ex.counted = v; ex.upd = Date.now(); }
-    else d.counts.push({ id: uid(), day: day, counted: v, upd: Date.now() });
+    if (ex) { ex.cash = vals.cash; ex.hand = vals.hand; ex.insta = vals.insta; ex.upd = Date.now(); }
+    else d.counts.push({ id: uid(), day: day, cash: vals.cash, hand: vals.hand, insta: vals.insta, upd: Date.now() });
     setData(d);
-    var diff = v - cashAsOf(day);
-    state.countAmt = ''; state.err = '';
-    state.countMsg = 'اتسجل ✓';
+    state.err = ''; state.countMsg = 'اتسجل ✓';
+    CK.forEach(function (bk) { state['cnt' + bk[0]] = ''; });
     render();
   }
   function delCount(id) {
@@ -1062,8 +1089,28 @@
       render();
     };
     if ((el = document.getElementById('f-amount'))) el.oninput = function (e) { state.amount = e.target.value; };
-    if ((el = document.getElementById('f-count'))) el.oninput = function (e) { state.countAmt = e.target.value; };
+    ['cash', 'hand', 'insta'].forEach(function (k) {
+      var inp = document.getElementById('f-cnt' + k);
+      if (inp) inp.oninput = function (e) { state['cnt' + k] = e.target.value; };
+    });
     if ((el = document.getElementById('add-count'))) el.onclick = function () { saveCount(); };
+    document.querySelectorAll('[data-cedit]').forEach(function (b) {
+      b.onclick = function () {
+        var day = b.getAttribute('data-cedit'), rec = countOf(day);
+        state.countDay = day; state.err = ''; state.countMsg = '';
+        ['cash', 'hand', 'insta'].forEach(function (k) {
+          var v = rec ? rec[k] : null;
+          state['cnt' + k] = (v === null || v === undefined) ? '' : String(v);
+        });
+        render();
+        try { window.scrollTo(0, 0); } catch (e) {}
+      };
+    });
+    if ((el = document.getElementById('count-today'))) el.onclick = function () {
+      state.countDay = ''; state.err = ''; state.countMsg = '';
+      ['cash', 'hand', 'insta'].forEach(function (k) { state['cnt' + k] = ''; });
+      render();
+    };
     document.querySelectorAll('[data-cdel]').forEach(function (b) {
       b.onclick = function () {
         var id = b.getAttribute('data-cdel');
