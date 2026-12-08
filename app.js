@@ -582,6 +582,25 @@
     });
     return t;
   }
+  function dayMove(day, k) {
+    var inn = 0, out = 0;
+    items().forEach(function (x) {
+      if (dn(x.ts) !== day) return;
+      var ty = typ(x);
+      if (ty === 'tr') {
+        if (!k) return;
+        if (x.to === k) inn += num(x.amount);
+        if (x.from === k) out += num(x.amount);
+      } else if (!k || bkey(x) === k) {
+        if (ty === 'in') inn += num(x.amount); else out += num(x.amount);
+      }
+    });
+    return { in: inn, out: out, net: inn - out };
+  }
+  function moveLine(day, k) {
+    var m = dayMove(day, k);
+    return 'وارد ' + money(m.in) + ' · خارج ' + money(m.out) + ' · صافي ' + money(m.net) + ' ج.م';
+  }
   function counts() { return getData().counts.slice().sort(function (a, b) { return a.day < b.day ? 1 : (a.day > b.day ? -1 : 0); }); }
   function countOf(day) { var l = counts().filter(function (c) { return c.day === day; }); return l[0] || null; }
   function shortDay(day) { return today().slice(0, 4) === day.slice(0, 4) ? (day.slice(5, 7) + '-' + day.slice(8, 10)) : day; }
@@ -630,10 +649,14 @@
   function countView() {
     var day = state.countDay || today(), rec = countOf(day);
     var html = '<div class="card"><h2>جرد الخزنة</h2><p class="intro">اكتب اللي معاك فعلاً في كل خزنة، ونقولك عجز ولا زيادة في كل واحدة لوحدها</p>' +
-      '<div class="box"><p class="ttl">جرد ' + esc(day) + '</p>';
+      '<div class="box"><p class="ttl">جرد ' + esc(day) + '</p>' +
+      '<p class="fine" style="margin:0 0 2px">حركة اليوم</p>' +
+      '<p class="okline" style="margin:0 0 6px">' + moveLine(day, null) + '</p>' +
+      '<p class="fine" style="margin:0 0 10px">«المفروض» = رصيد الخزنة التراكمي لحد اليوم ده، مش حركة اليوم لوحده</p>';
     CK.forEach(function (bk) {
-      var k = bk[0], label = bk[1], exp = bucketAsOf(day, k);
+      var k = bk[0], label = bk[1], exp = bucketAsOf(day, k), m = dayMove(day, k);
       html += field(label + ' — المفروض ' + money(exp) + ' ج.م', 'cnt' + k, state['cnt' + k], 'اكتب اللي معاك فعلاً');
+      if (m.in || m.out) html += '<p class="fine" style="margin:-8px 0 10px">' + moveLine(day, k) + '</p>';
     });
     html += (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
       (state.countMsg ? '<p class="okmsg">' + esc(state.countMsg) + '</p>' : '') +
