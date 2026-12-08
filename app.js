@@ -658,8 +658,7 @@
     var html = '<div class="card"><h2>جرد الخزنة</h2><p class="intro">اكتب اللي معاك فعلاً في كل خزنة، ونقولك عجز ولا زيادة في كل واحدة لوحدها</p>' +
       '<div class="box"><p class="ttl">جرد ' + esc(day) + '</p>' +
       '<p class="fine" style="margin:0 0 2px">حركة اليوم</p>' +
-      '<p class="okline" style="margin:0 0 6px">' + moveLine(day, null) + '</p>' +
-      '<p class="fine" style="margin:0 0 10px">«المفروض» = رصيد الخزنة التراكمي لحد اليوم ده، مش حركة اليوم لوحده</p>';
+      '<p class="okline" style="margin:0 0 10px">' + moveLine(day, null) + '</p>';
     CK.forEach(function (bk) {
       html += field(bk[1], 'cnt' + bk[0], state['cnt' + bk[0]], 'اكتب اللي معاك فعلاً');
     });
