@@ -45,7 +45,8 @@
 
   // ---- data ----
   function dataKey(id) { return 'u:' + id + ':money'; }
-  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0 }; if (!d.nset || typeof d.nset !== 'object') d.nset = { wirdOn: true, wirdTime: '09:00', sabahOn: true, sabahTime: '06:30', masaOn: true, masaTime: '17:30', dayOn: false, dayEvery: 3, dayFrom: 9, dayTo: 21 }; return d; }
+  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0 }; if (!d.nset || typeof d.nset !== 'object') d.nset = { wirdOn: true, wirdTime: '09:00', sabahOn: true, sabahTime: '06:30', masaOn: true, masaTime: '17:30', dayOn: false, dayEvery: 3, dayFrom: 9, dayTo: 24 };
+    if (d.nset.dayTo === 21 && !d.nset.dayTo24) { d.nset.dayTo = 24; d.nset.dayTo24 = 1; } return d; }
   function setData(d) { write(dataKey(state.user.id), d); if (typeof syncPush === 'function') syncPush(); }
   // مرة واحدة: «كافية» القديمة تبقى «كافيه» (بموافقة أسامة) — من غير أي تغيير تاني في المدخل
   function fixCats() {
@@ -554,6 +555,13 @@
     d.setDate(d.getDate() + (off || 0));
     return d.getTime();
   }
+  function hrTxt(h) {
+    h = Number(h) || 0;
+    if (h >= 24) return '١٢ بالليل';
+    if (h === 12) return '١٢ الضهر';
+    if (h > 12) return arNum(h - 12) + ' بعد الضهر';
+    return arNum(h) + ' الصبح';
+  }
   function adhShort(i) {
     var list = (window.ADHKAR && window.ADHKAR.shorts) ? window.ADHKAR.shorts : ['سبحان الله وبحمده، سبحان الله العظيم'];
     var fit = list.filter(function (x) { return x.length <= 170; });
@@ -657,7 +665,7 @@
       setRow('wirdOn', 'وِرد يومي', 'إشعار بصفحة النهارده', 'wirdTime') +
       setRow('sabahOn', 'أذكار الصباح', 'إشعار كل يوم', 'sabahTime') +
       setRow('masaOn', 'أذكار المساء', 'إشعار كل يوم', 'masaTime') +
-      setRow('dayOn', 'ذكر على مدار اليوم', 'من ' + arNum(ns.dayFrom) + ' الصبح لـ ' + arNum(ns.dayTo) + ' بالليل، ' + everyTxt, '') +
+      setRow('dayOn', 'ذكر على مدار اليوم', 'من ' + hrTxt(ns.dayFrom) + ' لـ ' + hrTxt(ns.dayTo) + '، ' + everyTxt, '') +
       (ns.dayOn ? '<div class="buckets" style="grid-template-columns:repeat(4,1fr)">' + [1, 2, 3, 4].map(function (h) {
         return '<button class="tab' + (Number(ns.dayEvery) === h ? ' on' : '') + '" data-nevery="' + h + '">' + (h === 1 ? 'كل ساعة' : h === 2 ? 'كل ساعتين' : arNum(h) + ' ساعات') + '</button>';
       }).join('') + '</div>' : '') +
