@@ -75,6 +75,18 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 .navbtn{flex:1 1 0;min-width:0;padding:5px 0}
 .hometap{width:100%;border:0;background:none;font-family:inherit;padding:0;text-align:center}
 .bigtotal{font-size:27px;font-weight:800;color:#0f6b3d;margin:4px 0 10px}
+.daysum{display:flex;gap:8px;margin:0 0 8px}
+.dsum{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;background:#f2f8f3;border:1px solid #d8e8dd;border-radius:12px;padding:10px 6px}
+.dsum span{font-size:12.5px;font-weight:800;color:#5b6b5f}
+.dsum b{font-size:clamp(13px,4.8vw,18px);font-weight:800;white-space:nowrap}
+.dsum small{font-size:10.5px;font-weight:700;color:#5b6b5f}
+.dsumnet{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#eaf4ed;border:1px solid #cfe3d6;border-radius:12px;padding:11px 12px;margin:0 0 12px}
+.dsumnet>span:first-child{font-size:14px;font-weight:800;color:#1b2a41}
+.dsv{display:flex;align-items:baseline;gap:3px;min-width:0}
+.dsumnet b{font-size:clamp(15px,5.4vw,20px);font-weight:800;white-space:nowrap}
+.dsumnet small{font-size:11px;font-weight:700;color:#5b6b5f}
+.gin{color:#0f6b3d}
+.gout{color:#b91c1c}
 .homerow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:#f2f8f3;border:0;border-radius:12px;padding:12px;margin-top:8px;font-family:inherit;font-size:14px;color:#1b2a41;text-align:start}
 .homerow b{color:#0f6b3d;white-space:nowrap;font-size:14px}
 .homerow.tall{align-items:flex-start}

@@ -1299,8 +1299,12 @@
     var seg = [['day', 'يوم'], ['month', 'شهر'], ['year', 'سنة']];
     return '<div class="card"><h2>السجل</h2>' + field('التاريخ', 'day', state.day, '', 'date') +
       '<div class="seg">' + seg.map(function (s) { return '<button class="tab' + (state.view === s[0] ? ' on' : '') + '" data-view="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>' +
-      '<p class="fine">' + esc(key) + '</p>' +
-      '<p class="fine">الوارد: ' + money(si) + ' ج.م · الخارج: ' + money(so) + ' ج.م · الفرق: ' + money(si - so) + ' ج.م</p>' +
+      '<p class="fine" style="margin:2px 0 8px">' + esc(key) + '</p>' +
+      '<div class="daysum">' +
+        '<div class="dsum"><span>دخل</span><b class="gin">' + money(si) + '</b><small>ج.م</small></div>' +
+        '<div class="dsum"><span>خرج</span><b class="gout">' + money(so) + '</b><small>ج.م</small></div>' +
+      '</div>' +
+      '<div class="dsumnet"><span>الصافي</span><span class="dsv"><b class="' + (si - so < 0 ? 'gout' : 'gin') + '">' + money(si - so) + '</b><small>ج.م</small></span></div>' +
       (shown.length ? shown.map(rowHtml).join('') : '<p class="fine">مفيش حركة في الفترة دي</p>') + '</div>';
   }
 
