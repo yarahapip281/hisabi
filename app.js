@@ -846,7 +846,25 @@
   }
 
   // ---- rendering ----
+  var uiLoaded = false;
+  function uiSave() {
+    try { localStorage.setItem(P + 'ui', JSON.stringify({ tab: state.tab, qview: state.qview, qpage: state.qpage, qsec: state.qsec })); } catch (e) {}
+  }
+  function uiLoad() {
+    if (uiLoaded) return;
+    uiLoaded = true;
+    try {
+      var u = JSON.parse(localStorage.getItem(P + 'ui') || 'null');
+      if (u && typeof u === 'object') {
+        if (u.tab) state.tab = u.tab;
+        if (u.qview) state.qview = u.qview;
+        if (u.qpage) state.qpage = u.qpage;
+        if (u.qsec) state.qsec = u.qsec;
+      }
+    } catch (e) {}
+  }
   function render() {
+    if (state.user) { uiLoad(); uiSave(); }
     if (!state.user) { root.innerHTML = authView(); bindAuth(); return; }
     fixCats();
     natSync();
