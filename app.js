@@ -6,7 +6,7 @@
   var VAPID = 'BLecuCnbzrWnhxPgY19dd4QqJ2VCAdCUwTLprVsWb76XPtTIOwvQ1wKDF6uLHUs6UAmMC_tY6EXEb9MxdDr_wwM';
   var SWFILE = 'sw.js';
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'home', cat: '', catOpen: false, shareMsg: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', mLead: '5', editId: '', debtBucket: 'cash', dDom: '', dCount: '', dLead: '5', debtEdit: '', edName: '', edTotal: '', edPaid: '', edDue: '', edMonthly: '', edCount: '', edDom: '', edLead: '5', dErr: '', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '', menu: false, profName: '', profEmail: '', profMsg: '', profErr: '', pwCur: '', pwNew: '', pwNew2: '', pwMsg: '', pwErr: '', cntcash: '', cnthand: '', cntinsta: '', countDay: '', countMsg: '' };
+  var state = { user: null, tab: 'home', cat: '', catOpen: false, shareMsg: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', mLead: '5', editId: '', debtBucket: 'cash', dDom: '', dCount: '', dLead: '5', debtEdit: '', edName: '', edTotal: '', edPaid: '', edDue: '', edMonthly: '', edCount: '', edDom: '', edLead: '5', dErr: '', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', qview: 'root', qpage: 1, adh: '', qerr: '', adhC: {}, setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '', menu: false, profName: '', profEmail: '', profMsg: '', profErr: '', pwCur: '', pwNew: '', pwNew2: '', pwMsg: '', pwErr: '', cntcash: '', cnthand: '', cntinsta: '', countDay: '', countMsg: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -45,7 +45,7 @@
 
   // ---- data ----
   function dataKey(id) { return 'u:' + id + ':money'; }
-  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; return d; }
+  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0 }; if (!d.nset || typeof d.nset !== 'object') d.nset = { wirdOn: true, wirdTime: '09:00', sabahOn: true, sabahTime: '06:30', masaOn: true, masaTime: '17:30', dayOn: false, dayEvery: 3, dayFrom: 9, dayTo: 21 }; return d; }
   function setData(d) { write(dataKey(state.user.id), d); if (typeof syncPush === 'function') syncPush(); }
   // مرة واحدة: «كافية» القديمة تبقى «كافيه» (بموافقة أسامة) — من غير أي تغيير تاني في المدخل
   function fixCats() {
@@ -494,6 +494,23 @@
         out.push({ id: 'due-' + x.id + '-' + iso + '-d', at: at, title: 'النهارده قسط', body: line });
       }
     });
+    var ns = nset();
+    var wd = getData().wird || { pos: 1, pages: 1 };
+    if (ns.wirdOn) {
+      for (var kw = 0; kw < 3; kw++) {
+        var atw = hmAt(ns.wirdTime, kw);
+        var pg = Math.min(604, Math.max(1, (Number(wd.pos) || 1) + kw * (Number(wd.pages) || 1)));
+        out.push({ id: 'wird-' + isoOfDay(new Date(atw)), at: atw, title: 'وِرد النهارده', body: 'صفحة ' + pg + ' — ' + qSuraName(pg) + ' · ' + (Number(wd.pages) || 1) + ' صفحة في اليوم' });
+      }
+    }
+    if (ns.sabahOn) for (var ks = 0; ks < 7; ks++) { var ats = hmAt(ns.sabahTime, ks); out.push({ id: 'sabah-' + isoOfDay(new Date(ats)), at: ats, title: 'أذكار الصباح', body: adhShort(ks) }); }
+    if (ns.masaOn) for (var km = 0; km < 7; km++) { var atm = hmAt(ns.masaTime, km); out.push({ id: 'masa-' + isoOfDay(new Date(atm)), at: atm, title: 'أذكار المساء', body: adhShort(km + 3) }); }
+    if (ns.dayOn) {
+      var every = Math.max(1, Number(ns.dayEvery) || 2), from = Number(ns.dayFrom) || 9, to = Number(ns.dayTo) || 21, slot = 0;
+      for (var dd = 0; dd < 3; dd++) for (var hh = from; hh <= to; hh += every) {
+        out.push({ id: 'dhikr-' + dd + '-' + hh, at: hmAt(hh + ':00', dd), title: 'ذكر', body: adhShort(slot++) });
+      }
+    }
     out = out.filter(function (r) { return r.at > now; }).sort(function (a, b) { return a.at - b.at; });
     return out.slice(0, NAT_MAX);
   }
@@ -506,6 +523,181 @@
     try { b.sync(s); } catch (e) {}
   }
   window.__nativeRefresh = function () { natLast = ''; if (state.user) render(); };
+
+  // ---- قرآن وأذكار ----
+  var QSURA = [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 13, 13, 13, 13, 13, 13, 13, 14, 14, 14, 14, 14, 14, 15, 15, 15, 15, 15, 15, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 18, 18, 18, 18, 18, 18, 18, 18, 18, 18, 18, 19, 19, 19, 19, 19, 19, 19, 19, 20, 20, 20, 20, 20, 20, 20, 20, 20, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 23, 23, 23, 23, 23, 23, 23, 23, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 25, 25, 25, 25, 25, 25, 25, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 27, 27, 27, 27, 27, 27, 27, 27, 27, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 29, 29, 29, 29, 29, 29, 29, 29, 30, 30, 30, 30, 30, 30, 31, 31, 31, 31, 32, 32, 32, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 34, 34, 34, 34, 34, 34, 34, 35, 35, 35, 35, 35, 35, 36, 36, 36, 36, 36, 37, 37, 37, 37, 37, 37, 37, 38, 38, 38, 38, 38, 38, 39, 39, 39, 39, 39, 39, 39, 39, 39, 40, 40, 40, 40, 40, 40, 40, 40, 40, 41, 41, 41, 41, 41, 41, 42, 42, 42, 42, 42, 42, 42, 43, 43, 43, 43, 43, 43, 44, 44, 44, 45, 45, 45, 45, 46, 46, 46, 46, 47, 47, 47, 47, 48, 48, 48, 48, 48, 49, 49, 50, 50, 50, 51, 51, 51, 52, 52, 53, 53, 53, 54, 54, 54, 55, 55, 55, 56, 56, 56, 57, 57, 57, 57, 58, 58, 58, 58, 59, 59, 59, 60, 60, 60, 61, 62, 62, 63, 64, 64, 65, 65, 66, 66, 67, 67, 67, 68, 68, 69, 69, 70, 70, 71, 72, 72, 73, 73, 74, 74, 75, 76, 76, 77, 78, 78, 79, 80, 81, 82, 83, 83, 85, 86, 87, 89, 89, 91, 92, 95, 97, 98, 100, 103, 106, 109, 112];
+  var QNAMES = ["الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف", "الأنفال", "التوبة", "يونس", "هود", "يوسف", "الرعد", "ابراهيم", "الحجر", "النحل", "الإسراء", "الكهف", "مريم", "طه", "الأنبياء", "الحج", "المؤمنون", "النور", "الفرقان", "الشعراء", "النمل", "القصص", "العنكبوت", "الروم", "لقمان", "السجدة", "الأحزاب", "سبإ", "فاطر", "يس", "الصافات", "ص", "الزمر", "غافر", "فصلت", "الشورى", "الزخرف", "الدخان", "الجاثية", "الأحقاف", "محمد", "الفتح", "الحجرات", "ق", "الذاريات", "الطور", "النجم", "القمر", "الرحمن", "الواقعة", "الحديد", "المجادلة", "الحشر", "الممتحنة", "الصف", "الجمعة", "المنافقون", "التغابن", "الطلاق", "التحريم", "الملك", "القلم", "الحاقة", "المعارج", "نوح", "الجن", "المزمل", "المدثر", "القيامة", "الانسان", "المرسلات", "النبإ", "النازعات", "عبس", "التكوير", "الإنفطار", "المطففين", "الإنشقاق", "البروج", "الطارق", "الأعلى", "الغاشية", "الفجر", "البلد", "الشمس", "الليل", "الضحى", "الشرح", "التين", "العلق", "القدر", "البينة", "الزلزلة", "العاديات", "القارعة", "التكاثر", "العصر", "الهمزة", "الفيل", "قريش", "الماعون", "الكوثر", "الكافرون", "النصر", "المسد", "الإخلاص", "الفلق", "الناس"];
+  var qVerses = null, qAsked = false;
+
+  function qSuraName(p) {
+    var i = Math.min(603, Math.max(0, (Number(p) || 1) - 1));
+    var s = QSURA[i] || 1;
+    return QNAMES[s - 1] || '';
+  }
+  function arNum(n) {
+    return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; });
+  }
+  function nset() { return getData().nset; }
+  function hmAt(hhmm, off) {
+    var q = String(hhmm || '09:00').split(':').map(Number);
+    var d = new Date();
+    d.setHours(q[0] || 0, q[1] || 0, 0, 0);
+    d.setDate(d.getDate() + (off || 0));
+    return d.getTime();
+  }
+  function adhShort(i) {
+    var list = (window.ADHKAR && window.ADHKAR.shorts) ? window.ADHKAR.shorts : ['سبحان الله وبحمده، سبحان الله العظيم'];
+    var fit = list.filter(function (x) { return x.length <= 170; });
+    if (!fit.length) fit = list;
+    return fit[Math.abs(i) % fit.length];
+  }
+  function wirdNow() {
+    var d = getData(), w = d.wird;
+    if (w.day !== today()) { w.day = today(); w.done = 0; write(dataKey(state.user.id), d); }
+    return w;
+  }
+  function qData() {
+    if (!window.QURAN) return null;
+    if (!qVerses) qVerses = window.QURAN.text.split('|');
+    return { Q: window.QURAN, v: qVerses };
+  }
+  function qLoad() {
+    if (qAsked || window.QURAN) return;
+    qAsked = true;
+    var s = document.createElement('script');
+    s.src = 'quran.js?v=1';
+    s.onload = function () { qAsked = false; render(); };
+    s.onerror = function () { qAsked = false; state.qerr = 'مش عارف أجيب المصحف — اتأكد من النت وجرّب تاني'; render(); };
+    document.head.appendChild(s);
+  }
+  function qRef(i) {
+    var ss = window.QURAN.sstart, lo = 0, hi = ss.length - 1;
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (ss[mid] <= i) lo = mid; else hi = mid - 1; }
+    return [lo + 1, i - ss[lo] + 1];
+  }
+  function pageOfVerse(i) {
+    var ps = window.QURAN.pstart, lo = 0, hi = ps.length - 1;
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (ps[mid] <= i) lo = mid; else hi = mid - 1; }
+    return lo + 1;
+  }
+  function natStatus() {
+    var st = natState() || {};
+    var cnt = Number(st.count) || 0;
+    var nx = Number(st.next) || 0;
+    var tryBtn = '<button class="tiny" id="nat-test" style="width:100%;margin-top:8px">جرّب الإشعار دلوقتي</button>';
+    var html;
+    if (st.perm === 'granted' && cnt > 0) html = '<p class="okline">التذكير شغال ✓ — ' + cnt + ' تذكير متظبط على التليفون' + (nx > 0 ? '، أقربهم ' + fmtWhen(nx) : '') + '</p>' + tryBtn;
+    else if (st.perm === 'granted') html = '<p class="fine">الإشعارات مسموحة، بس مفيش حاجة متظبطة — ضيف تذكار أو التزام بتاريخ.</p>' + tryBtn;
+    else if (st.perm === 'denied') html = '<p class="err">الإشعارات مقفولة للتطبيق ده — افتحها من إعدادات الموبايل.</p><button class="btn" id="nat-settings">افتح إعدادات الإشعارات</button>';
+    else html = '<p class="fine">محتاج توافق على الإشعارات عشان التذكير يشتغل.</p><button class="btn" id="enable-push">فعّل التذكير</button>';
+    if (st.perm === 'granted' && st.exact === false) html += '<p class="fine">كمان اسمح بـ«التذكير الدقيق» عشان الإشعار يجي في ميعاده بالظبط.</p><button class="tiny" id="nat-exact" style="width:100%;margin-top:6px">اسمح بالتذكير الدقيق</button>';
+    return html;
+  }
+  function setRow(key, label, sub, timeKey) {
+    var ns = nset();
+    return '<div class="setrow"><div><b>' + esc(label) + '</b>' + (sub ? '<br><small class="fine">' + esc(sub) + '</small>' : '') + '</div>' +
+      '<div class="setctl">' + (timeKey ? '<input type="time" data-ntime="' + timeKey + '" value="' + esc(ns[timeKey]) + '">' : '') +
+      '<label class="switch"><input type="checkbox" data-nset="' + key + '"' + (ns[key] ? ' checked' : '') + '><span></span></label></div></div>';
+  }
+  function quranView() {
+    if (state.qview === 'read') return qReadView();
+    if (state.qview === 'sura') return qSuraView();
+    if (state.qview === 'adh') return adhSectionView();
+    return qRootView();
+  }
+  function qRootView() {
+    var ns = nset();
+    var w = wirdNow();
+    var pos = Math.min(604, Math.max(1, Number(w.pos) || 1));
+    var pages = Math.min(20, Math.max(1, Number(w.pages) || 1));
+    var pct = Math.round((pos - 1) / 604 * 100);
+    var secs = (window.ADHKAR && window.ADHKAR.sections) || [];
+    var everyTxt = ns.dayEvery === 1 ? 'كل ساعة' : (ns.dayEvery === 2 ? 'كل ساعتين' : 'كل ' + arNum(ns.dayEvery) + ' ساعات');
+    return '<div class="card"><h2>قرآن وأذكار</h2>' +
+      '<div class="box notif"><p class="ttl">إشعارات القرآن والأذكار</p>' +
+      (nat() ? natStatus() : '<p class="fine">الإشعارات بتشتغل من تطبيق «دفتر حسابات» على التليفون.</p>') +
+      setRow('wirdOn', 'وِرد يومي', 'إشعار بصفحة النهارده', 'wirdTime') +
+      setRow('sabahOn', 'أذكار الصباح', 'إشعار كل يوم', 'sabahTime') +
+      setRow('masaOn', 'أذكار المساء', 'إشعار كل يوم', 'masaTime') +
+      setRow('dayOn', 'ذكر على مدار اليوم', 'من ' + arNum(ns.dayFrom) + ' الصبح لـ ' + arNum(ns.dayTo) + ' بالليل، ' + everyTxt, '') +
+      (ns.dayOn ? '<div class="buckets" style="grid-template-columns:repeat(4,1fr)">' + [1, 2, 3, 4].map(function (h) {
+        return '<button class="tab' + (Number(ns.dayEvery) === h ? ' on' : '') + '" data-nevery="' + h + '">' + (h === 1 ? 'كل ساعة' : h === 2 ? 'كل ساعتين' : arNum(h) + ' ساعات') + '</button>';
+      }).join('') + '</div>' : '') +
+      '</div></div>' +
+      '<div class="card"><h2>وِردي</h2>' +
+      '<p class="fine">إنت عند صفحة <b>' + arNum(pos) + '</b> من ٦٠٤ — سورة ' + esc(qSuraName(pos)) + '</p>' +
+      '<div class="prog"><i style="width:' + pct + '%"></i></div>' +
+      '<p class="fine">خلصت ' + arNum(pos - 1) + ' صفحة (' + arNum(pct) + '٪) · النهارده: ' + arNum(Number(w.done) || 0) + ' من ' + arNum(pages) + '</p>' +
+      '<div class="buckets" style="grid-template-columns:repeat(2,1fr)"><button class="btn" id="wird-read">علّم صفحة مقروءة</button>' +
+      '<button class="tab" id="wird-open">افتح الصفحة</button></div>' +
+      '<p class="ttl" style="font-size:14px;margin:12px 0 0;color:#0f6b3d">كام صفحة في اليوم؟</p>' +
+      '<div class="buckets" style="grid-template-columns:repeat(5,1fr)">' + [1, 2, 4, 5, 10].map(function (n) {
+        return '<button class="tab' + (pages === n ? ' on' : '') + '" data-wpages="' + n + '">' + arNum(n) + '</button>';
+      }).join('') + '</div></div>' +
+      '<div class="card"><h2>المصحف</h2>' +
+      '<p class="fine">نص عثماني مطابق لمصحف المدينة، ٦٠٤ صفحة.</p>' +
+      '<div class="buckets" style="grid-template-columns:repeat(2,1fr)"><button class="btn" id="wird-open2">افتح صفحة ' + arNum(pos) + '</button>' +
+      '<button class="tab" data-qview="sura">فهرس السور</button></div></div>' +
+      '<div class="card"><h2>الأذكار</h2>' +
+      (secs.length ? secs.map(function (s) {
+        return '<button class="homerow" data-adh="' + s.id + '"><span>' + esc(s.name) + '<br><small>' + esc(s.hint) + '</small></span><b>' + arNum(s.items.length) + '<br><small>ذكر</small></b></button>';
+      }).join('') : '<p class="fine">بجيب الأذكار…</p>') +
+      '<p class="fine">المصدر: حصن المسلم من أذكار الكتاب والسنة — د. سعيد بن علي بن وهف القحطاني.</p></div>';
+  }
+  function qReadView() {
+    var p = Math.min(604, Math.max(1, Number(state.qpage) || 1));
+    var Q = qData();
+    if (!Q) {
+      qLoad();
+      return '<div class="card"><h2>المصحف</h2><p class="fine">بجيب المصحف…</p>' +
+        (state.qerr ? '<p class="err">' + esc(state.qerr) + '</p>' : '') +
+        '<button class="tab" data-qback="1" style="width:100%">رجوع</button></div>';
+    }
+    var start = Q.Q.pstart[p - 1];
+    var end = p < 604 ? Q.Q.pstart[p] : Q.v.length;
+    var html = '', cur = 0;
+    for (var i = start; i < end; i++) {
+      var r = qRef(i);
+      if (r[0] !== cur) {
+        cur = r[0];
+        html += '<div class="surahead">سورة ' + esc(QNAMES[cur - 1]) + '</div>';
+        if (cur !== 1 && cur !== 9) html += '<div class="basmala">' + Q.v[0] + '</div>';
+      }
+      html += Q.v[i] + ' <span class="v">﴿' + arNum(r[1]) + '﴾</span> ';
+    }
+    return '<div class="card"><h2>صفحة ' + arNum(p) + ' من ٦٠٤</h2>' +
+      '<p class="fine">صفحة ' + arNum(p) + ' · سورة ' + esc(qSuraName(p)) + '</p>' +
+      '<div class="mus7af">' + html + '</div>' +
+      '<div class="qnav"><button class="tab" data-qpage="-1"' + (p <= 1 ? ' disabled' : '') + '>السابق</button>' +
+      '<button class="tab" data-qpage="1"' + (p >= 604 ? ' disabled' : '') + '>التالي</button></div>' +
+      '<div class="qnav" style="margin-top:8px"><button class="btn" id="wird-read2">علّم الصفحة مقروءة</button>' +
+      '<button class="tab" data-qback="1">رجوع</button></div></div>';
+  }
+  function qSuraView() {
+    var Q = qData();
+    if (!Q) { qLoad(); return '<div class="card"><h2>فهرس السور</h2><p class="fine">بجيب المصحف…</p><button class="tab" data-qback="1" style="width:100%">رجوع</button></div>'; }
+    var btns = QNAMES.map(function (n, i) {
+      return '<button data-qsura="' + i + '">' + arNum(i + 1) + ' · ' + esc(n) + '</button>';
+    }).join('');
+    return '<div class="card"><h2>فهرس السور</h2><div class="suralist">' + btns + '</div>' +
+      '<button class="tab" data-qback="1" style="width:100%;margin-top:10px">رجوع</button></div>';
+  }
+  function adhSectionView() {
+    var secs = (window.ADHKAR && window.ADHKAR.sections) || [];
+    var s = secs.filter(function (x) { return x.id === state.adh; })[0];
+    if (!s) return qRootView();
+    var items = s.items.map(function (it, i) {
+      var k = s.id + ':' + i;
+      var c = Number(state.adhC[k]) || 0;
+      var done = it.n > 1 && c >= it.n;
+      return '<div class="adhitem' + (done ? ' done' : '') + '"><p>' + esc(it.t) + '</p>' +
+        '<div class="adhfoot"><span class="adhcount">' + (it.n > 1 ? '× ' + arNum(it.n) : 'مرة واحدة') + (c ? ' · عدّيت ' + arNum(c) : '') + '</span>' +
+        (it.n > 1 ? '<button class="tiny" data-adhcount="' + k + '">عدّيت</button>' : '') + '</div></div>';
+    }).join('');
+    return '<div class="card"><h2>' + esc(s.name) + '</h2><p class="fine">' + esc(s.hint) + ' · ' + arNum(s.items.length) + ' ذكر</p>' +
+      items + '<p class="fine">المصدر: حصن المسلم — د. سعيد بن علي بن وهف القحطاني.</p>' +
+      '<button class="tab" data-qback="1" style="width:100%">رجوع</button></div>';
+  }
 
   // ---- rendering ----
   function render() {
@@ -556,7 +748,8 @@
       ['bal', 'الرصيد', ico('<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="17" cy="14.5" r="1"/>')],
       ['log', 'السجل', ico('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/>')],
       ['debt', 'الالتزامات', ico('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3 11h18"/>')],
-      ['mem', 'تذكار', ico('<path d="M6 4h12v16l-6-4-6 4z"/>')]
+      ['mem', 'تذكار', ico('<path d="M6 4h12v16l-6-4-6 4z"/>')],
+      ['qur', 'قرآن وأذكار', ico('<path d="M12 6c-2-1.4-4.6-1.6-7-1.2V19c2.4-.4 5-.2 7 1.2 2-1.4 4.6-1.6 7-1.2V4.8c-2.4-.4-5-.2-7 1.2z"/><path d="M12 6v14.2"/>')]
     ];
     var dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>';
     var menu = state.menu ? '<div class="appmenu" id="appmenu">' +
@@ -668,6 +861,7 @@
     if (state.tab === 'in') return inView();
     if (state.tab === 'debt') return debtView();
     if (state.tab === 'mem') return memView();
+    if (state.tab === 'qur') return quranView();
     return logView();
   }
 
@@ -934,18 +1128,7 @@
       ? 'إشعار قبل ميعاد التذكار بالمدة اللي انت تحددها، ويوم الميعاد نفسه.'
       : 'إشعار قبل القسط بالمدة اللي انت تحددها (5 أيام افتراضي)، وإشعار تاني يوم القسط نفسه.';
     var body;
-    var nb = nat();
-    if (nb) {
-      var st = natState() || {};
-      var cnt = Number(st.count) || 0;
-      var nx = Number(st.next) || 0;
-      var tryBtn = '<button class="tiny" id="nat-test" style="width:100%;margin-top:8px">جرّب الإشعار دلوقتي</button>';
-      if (st.perm === 'granted' && cnt > 0) body = '<p class="okline">التذكير شغال ✓ — ' + cnt + ' تذكير متظبط على التليفون' + (nx > 0 ? '، أقربهم ' + fmtWhen(nx) : '') + '</p>' + tryBtn;
-      else if (st.perm === 'granted') body = '<p class="fine">الإشعارات مسموحة، بس مفيش حاجة متظبطة — ضيف تذكار أو التزام بتاريخ.</p>' + tryBtn;
-      else if (st.perm === 'denied') body = '<p class="err">الإشعارات مقفولة للتطبيق ده — افتحها من إعدادات الموبايل.</p><button class="btn" id="nat-settings">افتح إعدادات الإشعارات</button>';
-      else body = '<p class="fine">محتاج توافق على الإشعارات عشان التذكير يشتغل.</p><button class="btn" id="enable-push">فعّل التذكير</button>';
-      if (st.perm === 'granted' && st.exact === false) body += '<p class="fine">كمان اسمح بـ«التذكير الدقيق» عشان الإشعار يجي في ميعاده بالظبط.</p><button class="tiny" id="nat-exact" style="width:100%;margin-top:6px">اسمح بالتذكير الدقيق</button>';
-    }
+    if (nat()) body = natStatus();
     else if (state.pushOn) body = '<p class="okline">التذكير شغال على التليفون ده ✓</p>';
     else if (!pushSupported()) body = '<p class="fine">المتصفح ده مش بيدعم الإشعارات — افتح التطبيق من كروم على أندرويد.</p>';
     else if (('Notification' in window) && Notification.permission === 'denied') body = '<p class="err">الإشعارات مقفولة للتطبيق ده — افتحها من إعدادات الكروم.</p>';
@@ -1441,6 +1624,75 @@
       state.incAmount = ''; state.incNote = ''; state.err = '';
       render();
     };
+    // ---- قرآن وأذكار ----
+    document.querySelectorAll('[data-qview]').forEach(function (b) {
+      b.onclick = function () { state.qview = b.getAttribute('data-qview'); state.qerr = ''; render(); };
+    });
+    document.querySelectorAll('[data-qback]').forEach(function (b) {
+      b.onclick = function () { state.qview = 'root'; render(); };
+    });
+    document.querySelectorAll('[data-qpage]').forEach(function (b) {
+      b.onclick = function () {
+        var d = parseInt(b.getAttribute('data-qpage'), 10) || 0;
+        state.qpage = Math.min(604, Math.max(1, (Number(state.qpage) || 1) + d));
+        state.qview = 'read'; render();
+      };
+    });
+    document.querySelectorAll('[data-qsura]').forEach(function (b) {
+      b.onclick = function () {
+        if (!window.QURAN) return;
+        var i = parseInt(b.getAttribute('data-qsura'), 10) || 0;
+        state.qpage = pageOfVerse(window.QURAN.sstart[i]);
+        state.qview = 'read'; render();
+      };
+    });
+    document.querySelectorAll('[data-adh]').forEach(function (b) {
+      b.onclick = function () { state.adh = b.getAttribute('data-adh'); state.adhC = {}; state.qview = 'adh'; render(); };
+    });
+    document.querySelectorAll('[data-adhcount]').forEach(function (b) {
+      b.onclick = function () { var k = b.getAttribute('data-adhcount'); state.adhC[k] = (Number(state.adhC[k]) || 0) + 1; render(); };
+    });
+    document.querySelectorAll('[data-nset]').forEach(function (b) {
+      b.onchange = function () {
+        var d = getData(); d.nset[b.getAttribute('data-nset')] = !!b.checked;
+        setData(d); natSync(true); render();
+      };
+    });
+    document.querySelectorAll('[data-ntime]').forEach(function (b) {
+      b.onchange = function () {
+        var v = b.value || '';
+        if (!/^[0-9][0-9]:[0-9][0-9]$/.test(v)) return;
+        var d = getData(); d.nset[b.getAttribute('data-ntime')] = v;
+        setData(d); natSync(true); render();
+      };
+    });
+    document.querySelectorAll('[data-nevery]').forEach(function (b) {
+      b.onclick = function () {
+        var d = getData(); d.nset.dayEvery = Number(b.getAttribute('data-nevery')) || 2;
+        setData(d); natSync(true); render();
+      };
+    });
+    document.querySelectorAll('[data-wpages]').forEach(function (b) {
+      b.onclick = function () {
+        var d = getData(); d.wird.pages = Number(b.getAttribute('data-wpages')) || 1;
+        setData(d); natSync(true); render();
+      };
+    });
+    var markRead = function () {
+      var d = getData(), w = d.wird;
+      if (w.day !== today()) { w.day = today(); w.done = 0; }
+      w.pos = Math.min(604, (Number(w.pos) || 1) + 1);
+      w.done = (Number(w.done) || 0) + 1;
+      setData(d); natSync(true); render();
+    };
+    if ((el = document.getElementById('wird-read'))) el.onclick = markRead;
+    if ((el = document.getElementById('wird-read2'))) el.onclick = markRead;
+    var openWird = function () {
+      state.qpage = Math.min(604, Math.max(1, Number(getData().wird.pos) || 1));
+      state.qview = 'read'; render();
+    };
+    if ((el = document.getElementById('wird-open'))) el.onclick = openWird;
+    if ((el = document.getElementById('wird-open2'))) el.onclick = openWird;
   }
 
   function appUrl() {
