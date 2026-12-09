@@ -45,7 +45,7 @@
 
   // ---- data ----
   function dataKey(id) { return 'u:' + id + ':money'; }
-  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0 }; if (!d.nset || typeof d.nset !== 'object') d.nset = { wirdOn: true, wirdTime: '09:00', sabahOn: true, sabahTime: '06:30', masaOn: true, masaTime: '17:30', dayOn: false, dayEvery: 3, dayFrom: 9, dayTo: 24 };
+  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0, last: 0 }; if (!d.nset || typeof d.nset !== 'object') d.nset = { wirdOn: true, wirdTime: '09:00', sabahOn: true, sabahTime: '06:30', masaOn: true, masaTime: '17:30', dayOn: false, dayEvery: 3, dayFrom: 9, dayTo: 24 };
     if (d.nset.dayTo === 21 && !d.nset.dayTo24) { d.nset.dayTo = 24; d.nset.dayTo24 = 1; } return d; }
   function setData(d) { write(dataKey(state.user.id), d); if (typeof syncPush === 'function') syncPush(); }
   // مرة واحدة: «كافية» القديمة تبقى «كافيه» (بموافقة أسامة) — من غير أي تغيير تاني في المدخل
@@ -568,6 +568,18 @@
     if (!fit.length) fit = list;
     return fit[Math.abs(i) % fit.length];
   }
+  function rememberPage(p) {
+    var d = getData();
+    var n = Math.min(604, Math.max(1, Number(p) || 1));
+    if (Number(d.wird.last) === n) return;
+    d.wird.last = n;
+    d.wirdUpd = Date.now();
+    setData(d);
+  }
+  function lastPage() {
+    var w = getData().wird;
+    return Math.min(604, Math.max(1, Number(w.last) || Number(w.pos) || 1));
+  }
   function wirdNow() {
     var d = getData(), w = d.wird;
     if (w.day !== today()) { w.day = today(); w.done = 0; write(dataKey(state.user.id), d); }
@@ -633,6 +645,7 @@
     var ns = nset();
     var w = wirdNow();
     var pos = Math.min(604, Math.max(1, Number(w.pos) || 1));
+    var stop = lastPage();
     var pages = Math.min(20, Math.max(1, Number(w.pages) || 1));
     var pct = Math.round((pos - 1) / 604 * 100);
     return '<div class="card"><h2>وِردي</h2>' +
@@ -647,7 +660,8 @@
       }).join('') + '</div></div>' +
       '<div class="card"><h2>المصحف</h2>' +
       '<p class="fine">نص عثماني مطابق لمصحف المدينة، ٦٠٤ صفحة.</p>' +
-      '<div class="buckets" style="grid-template-columns:repeat(2,1fr)"><button class="btn" id="wird-open2">افتح صفحة ' + arNum(pos) + '</button>' +
+      '<p class="fine">آخر صفحة وقفت عندها: <b>' + arNum(stop) + '</b> — سورة ' + esc(qSuraName(stop)) + '</p>' +
+      '<div class="buckets" style="grid-template-columns:repeat(2,1fr)"><button class="btn" id="wird-open2">افتح صفحة ' + arNum(stop) + '</button>' +
       '<button class="tab" data-qview="sura">فهرس السور</button></div></div>' +
       '<div class="card"><p class="fine">إشعارات الوِرد والأذكار بتتظبط من زرار «الأذكار» اللي فوق.</p></div>';
   }
@@ -672,7 +686,7 @@
       '</div></div>';
   }
   function qReadView() {
-    var p = Math.min(604, Math.max(1, Number(state.qpage) || 1));
+    var p = Math.min(604, Math.max(1, Number(state.qpage) || lastPage()));
     var Q = qData();
     if (!Q) {
       qLoad();
@@ -1665,6 +1679,7 @@
       b.onclick = function () {
         var d = parseInt(b.getAttribute('data-qpage'), 10) || 0;
         state.qpage = Math.min(604, Math.max(1, (Number(state.qpage) || 1) + d));
+        rememberPage(state.qpage);
         state.qview = 'read'; render();
       };
     });
@@ -1673,6 +1688,7 @@
         if (!window.QURAN) return;
         var i = parseInt(b.getAttribute('data-qsura'), 10) || 0;
         state.qpage = pageOfVerse(window.QURAN.sstart[i]);
+        rememberPage(state.qpage);
         state.qview = 'read'; render();
       };
     });
@@ -1726,7 +1742,7 @@
     if ((el = document.getElementById('wird-read'))) el.onclick = markRead;
     if ((el = document.getElementById('wird-read2'))) el.onclick = markRead;
     var openWird = function () {
-      state.qpage = Math.min(604, Math.max(1, Number(getData().wird.pos) || 1));
+      state.qpage = lastPage();
       state.qview = 'read'; render();
     };
     if ((el = document.getElementById('wird-open'))) el.onclick = openWird;
@@ -1734,7 +1750,7 @@
     if ((el = document.getElementById('qgoto-go'))) el.onclick = function () {
       var v = parseInt((document.getElementById('qgoto') || {}).value, 10);
       if (!(v >= 1 && v <= 604)) return;
-      state.qpage = v; state.qview = 'read'; render();
+      state.qpage = v; state.qview = 'read'; render(); rememberPage(v);
     };
   }
 
