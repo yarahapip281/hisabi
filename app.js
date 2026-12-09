@@ -309,6 +309,13 @@
       });
     });
     out.items.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
+    // الإعدادات (إشعارات/وِرد) بتتزامن كمان — الأحدث تعديل هو اللي يكسب
+    ['nset', 'wird'].forEach(function (k) {
+      var ka = num(a && a[k + 'Upd'] || 0), kb = num(b && b[k + 'Upd'] || 0);
+      var pick = kb > ka ? (b[k] || a[k]) : (a[k] || b[k]);
+      if (pick && typeof pick === 'object') out[k] = JSON.parse(JSON.stringify(pick));
+      out[k + 'Upd'] = Math.max(ka, kb);
+    });
     return out;
   }
 
@@ -1673,6 +1680,7 @@
     document.querySelectorAll('[data-nset]').forEach(function (b) {
       b.onchange = function () {
         var d = getData(); d.nset[b.getAttribute('data-nset')] = !!b.checked;
+        d.nsetUpd = Date.now();
         setData(d); natSync(true); render();
       };
     });
@@ -1681,18 +1689,21 @@
         var v = b.value || '';
         if (!/^[0-9][0-9]:[0-9][0-9]$/.test(v)) return;
         var d = getData(); d.nset[b.getAttribute('data-ntime')] = v;
+        d.nsetUpd = Date.now();
         setData(d); natSync(true); render();
       };
     });
     document.querySelectorAll('[data-nevery]').forEach(function (b) {
       b.onclick = function () {
         var d = getData(); d.nset.dayEvery = Number(b.getAttribute('data-nevery')) || 2;
+        d.nsetUpd = Date.now();
         setData(d); natSync(true); render();
       };
     });
     document.querySelectorAll('[data-wpages]').forEach(function (b) {
       b.onclick = function () {
         var d = getData(); d.wird.pages = Number(b.getAttribute('data-wpages')) || 1;
+        d.wirdUpd = Date.now();
         setData(d); natSync(true); render();
       };
     });
@@ -1701,6 +1712,7 @@
       if (w.day !== today()) { w.day = today(); w.done = 0; }
       w.pos = Math.min(604, (Number(w.pos) || 1) + 1);
       w.done = (Number(w.done) || 0) + 1;
+      d.wirdUpd = Date.now();
       setData(d); natSync(true); render();
     };
     if ((el = document.getElementById('wird-read'))) el.onclick = markRead;
