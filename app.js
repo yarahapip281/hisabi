@@ -768,6 +768,23 @@
       }).join('') + '</div>' : '') +
       '</div></div>';
   }
+  function qPageHtml(p) {
+    var Q = qData();
+    if (!Q) return '';
+    var start = Q.Q.pstart[p - 1];
+    var end = p < 604 ? Q.Q.pstart[p] : Q.v.length;
+    var html = '', cur = 0;
+    for (var i = start; i < end; i++) {
+      var r = qRef(i);
+      if (r[0] !== cur) {
+        cur = r[0];
+        html += '<div class="surahead">سورة ' + esc(QNAMES[cur - 1]) + '</div>';
+        if (cur !== 1 && cur !== 9) html += '<div class="basmala">' + Q.v[0] + '</div>';
+      }
+      html += Q.v[i] + ' <span class="v">' + arNum(r[1]) + '</span> ';
+    }
+    return html;
+  }
   function qReadView() {
     var p = Math.min(604, Math.max(1, Number(state.qpage) || lastPage()));
     var Q = qData();
@@ -780,16 +797,7 @@
     var start = Q.Q.pstart[p - 1];
     var end = p < 604 ? Q.Q.pstart[p] : Q.v.length;
     var r0 = qRef(start), r1 = qRef(end - 1);
-    var html = '', cur = 0;
-    for (var i = start; i < end; i++) {
-      var r = qRef(i);
-      if (r[0] !== cur) {
-        cur = r[0];
-        html += '<div class="surahead">سورة ' + esc(QNAMES[cur - 1]) + '</div>';
-        if (cur !== 1 && cur !== 9) html += '<div class="basmala">' + Q.v[0] + '</div>';
-      }
-      html += Q.v[i] + ' <span class="v">' + arNum(r[1]) + '</span> ';
-    }
+    var html = qPageHtml(p);
     return '<div class="card"><h2>صفحة ' + arNum(p) + ' من ٦٠٤</h2>' +
       '<p class="fine">' + (r0[0] === r1[0] ? 'الآيات ' + arNum(r0[1]) + '–' + arNum(r1[1]) + ' من سورة ' + esc(QNAMES[r0[0] - 1]) : 'من سورة ' + esc(QNAMES[r0[0] - 1]) + ' لسورة ' + esc(QNAMES[r1[0] - 1])) + '</p>' +
       '<div class="mus7af">' + html + '</div>' +
@@ -1038,7 +1046,7 @@
     } else {
       h += '<button class="homerow" data-go="mem"><span>أقرب تذكار</span><b>مفيش</b></button>';
     }
-    return h + '</div>';
+    return h + '</div>' + wirdCard();
   }
 
   function outView() {
@@ -1056,6 +1064,21 @@
       '<button class="btn" id="add-out">سجل الصرف</button></div>' +
       '<p class="fine">صرفت في ' + esc(state.day) + ': ' + money(daySum) + ' ج.م</p></div>';
     return html;
+  }
+  function wirdCard() {
+    var w = getData().wird || { pos: 1, pages: 1, done: 0, day: '' };
+    var pg = lastPage();
+    var pages = Math.min(20, Math.max(1, Number(w.pages) || 1));
+    var done = Number(w.done) || 0;
+    if (!qData()) {
+      qLoad();
+      return '<div class="card"><h2>وِرد النهارده</h2><p class="fine">بجيب صفحة المصحف…</p>' +
+        (state.qerr ? '<p class="err">' + esc(state.qerr) + '</p>' : '') + '</div>';
+    }
+    return '<div class="card wirdc"><h2>وِرد النهارده</h2>' +
+      '<p class="fine">صفحة ' + arNum(pg) + ' من ٦٠٤ — ' + (done >= pages ? 'خلصت وِرد النهارده ✓' : 'فاضل ' + arNum(Math.max(0, pages - done)) + ' من ' + arNum(pages) + ' صفحة') + '</p>' +
+      '<div class="homepage" id="home-wird-page"><div class="mus7af">' + qPageHtml(pg) + '</div></div>' +
+      '<p class="fine" style="text-align:center">دوس على الصفحة تفتح المصحف</p></div>';
   }
 
   // ---- جرد الخزنة اليومي: كاش / نقدي / انستا ----
@@ -1848,6 +1871,12 @@
       state.qpage = lastPage();
       state.qview = 'read'; render();
     };
+    var openFromHome = function () {
+      state.tab = 'qur'; state.qview = 'read'; state.qpage = lastPage(); rememberPage(state.qpage); render();
+    };
+    if ((el = document.getElementById('home-wird'))) el.onclick = openFromHome;
+    if ((el = document.getElementById('home-wird-page'))) el.onclick = openFromHome;
+    if ((el = document.getElementById('home-wird-open'))) el.onclick = openFromHome;
     if ((el = document.getElementById('wird-open'))) el.onclick = openWird;
     if ((el = document.getElementById('wird-open2'))) el.onclick = openWird;
     if ((el = document.getElementById('qgoto-go'))) el.onclick = function () {

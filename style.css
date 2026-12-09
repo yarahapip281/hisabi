@@ -140,3 +140,5 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 .qres>b{display:block;color:#0f6b3d;font-size:12.5px;margin-bottom:4px}
 .qres span{display:block;color:#1b2a41;font-size:15px;line-height:1.9;font-family:'AmiriQuran','Noto Naskh Arabic',serif}
 .qres .hl{display:inline;color:#0b4f2c;background:#dff0e5;border-radius:4px;padding:0 2px}
+.homepage{cursor:pointer;border:1px solid #e3ede6;border-radius:14px;background:#fffdf7;padding:10px 8px;margin:6px 0}
+.homepage .mus7af{font-size:19px;line-height:2.1}
