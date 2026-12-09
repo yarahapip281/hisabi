@@ -1041,6 +1041,7 @@
     var dayOut = tot(items().filter(function (x) { return dn(x.ts) === t && typ(x) === 'out'; }));
     var dayIn = tot(items().filter(function (x) { return dn(x.ts) === t && typ(x) === 'in'; }));
     var monthOut = tot(items().filter(function (x) { return dn(x.ts).slice(0, 7) === monthKey && typ(x) === 'out'; }));
+    var monthIn = tot(items().filter(function (x) { return dn(x.ts).slice(0, 7) === monthKey && typ(x) === 'in'; }));
     // أقرب استحقاق من «عليّا» و«ليّا» مع بعض — وكل البنود اللي على نفس اليوم
     var dueList = debts().filter(function (x) { return rem(x) > 0; }).map(function (x) { return { x: x, i: dueInfo(x) }; });
     var dated = dueList.filter(function (o) { return !!o.i; }).sort(function (a, b) { return a.i.days - b.i.days; });
@@ -1057,7 +1058,10 @@
       '<p class="fine" style="margin:0 0 4px">النهارده ' + esc(t) + '</p>' +
       '<button class="homerow" data-go="out"><span>صرفت النهارده</span><b>' + money(dayOut) + ' ج.م</b></button>' +
       '<button class="homerow" data-go="in"><span>اللي داخل النهارده</span><b>' + money(dayIn) + ' ج.م</b></button>' +
-      '<button class="homerow" data-go="log"><span>صرفت الشهر ده</span><b>' + money(monthOut) + ' ج.م</b></button>';
+      '<div class="homepair">' +
+        '<button class="homemini" data-go="log"><span>صرفت الشهر ده</span><b>' + money(monthOut) + ' ج.م</b></button>' +
+        '<button class="homemini" data-go="in"><span>اللي دخل الشهر ده</span><b>' + money(monthIn) + ' ج.م</b></button>' +
+      '</div>';
     if (nds.length) {
       var di = dueInfo(nds[0]);
       var multi = nds.length > 1;
