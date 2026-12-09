@@ -655,6 +655,7 @@
     }
     var start = Q.Q.pstart[p - 1];
     var end = p < 604 ? Q.Q.pstart[p] : Q.v.length;
+    var r0 = qRef(start), r1 = qRef(end - 1);
     var html = '', cur = 0;
     for (var i = start; i < end; i++) {
       var r = qRef(i);
@@ -663,15 +664,17 @@
         html += '<div class="surahead">سورة ' + esc(QNAMES[cur - 1]) + '</div>';
         if (cur !== 1 && cur !== 9) html += '<div class="basmala">' + Q.v[0] + '</div>';
       }
-      html += Q.v[i] + ' <span class="v">﴿' + arNum(r[1]) + '﴾</span> ';
+      html += Q.v[i] + ' <span class="v">' + arNum(r[1]) + '</span> ';
     }
     return '<div class="card"><h2>صفحة ' + arNum(p) + ' من ٦٠٤</h2>' +
-      '<p class="fine">صفحة ' + arNum(p) + ' · سورة ' + esc(qSuraName(p)) + '</p>' +
+      '<p class="fine">' + (r0[0] === r1[0] ? 'الآيات ' + arNum(r0[1]) + '–' + arNum(r1[1]) + ' من سورة ' + esc(QNAMES[r0[0] - 1]) : 'من سورة ' + esc(QNAMES[r0[0] - 1]) + ' لسورة ' + esc(QNAMES[r1[0] - 1])) + '</p>' +
       '<div class="mus7af">' + html + '</div>' +
       '<div class="qnav"><button class="tab" data-qpage="-1"' + (p <= 1 ? ' disabled' : '') + '>السابق</button>' +
       '<button class="tab" data-qpage="1"' + (p >= 604 ? ' disabled' : '') + '>التالي</button></div>' +
       '<div class="qnav" style="margin-top:8px"><button class="btn" id="wird-read2">علّم الصفحة مقروءة</button>' +
-      '<button class="tab" data-qback="1">رجوع</button></div></div>';
+      '<button class="tab" data-qback="1">رجوع</button></div>' +
+      '<div class="qnav" style="margin-top:8px"><input type="number" id="qgoto" min="1" max="604" value="' + p + '" inputmode="numeric" style="font-family:inherit;font-size:15px;padding:10px;border:1px solid #cfe0d5;border-radius:12px;background:#fff;text-align:center">' +
+      '<button class="tab" id="qgoto-go">روح للصفحة</button></div></div>';
   }
   function qSuraView() {
     var Q = qData();
@@ -711,7 +714,7 @@
     var us = users();
     var setup = us.length === 0 && state.mode !== 'login';
     if (setup) {
-      return '<div class="wrap"><h1>حسابي</h1><div class="card"><h2>أول مرة — اعمل حسابك</h2>' +
+      return '<div class="wrap"><h1>دفتر حسابات</h1><div class="card"><h2>أول مرة — اعمل حسابك</h2>' +
         field('رقم التليفون', 'user', state.setupPhone, '01xxxxxxxxx', 'tel', 'tel') +
         field('الاسم (اختياري)', 'name', state.setupName, 'اسمك') +
         field('الباسورد (4 أو 6 أرقام)', 'pass', state.setupPass, '4 أو 6', 'tel', 'numeric') +
@@ -722,7 +725,7 @@
         '<p class="fine">كل حساب بيشوف بياناته هو بس — مفيش حد بيشوف بيانات حد.</p>' +
         '<button class="tiny" id="to-login" style="width:100%;margin-top:8px">عندي حساب بالفعل</button></div></div>';
     }
-    return '<div class="wrap"><h1>حسابي</h1><div class="card"><h2>تسجيل الدخول</h2>' +
+    return '<div class="wrap"><h1>دفتر حسابات</h1><div class="card"><h2>تسجيل الدخول</h2>' +
       field('رقم التليفون', 'luser', state.loginPhone, '01xxxxxxxxx', 'tel', 'tel') +
       field('الباسورد', 'lpass', state.loginPass, '4 أو 6', 'password', 'numeric') +
       (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
@@ -757,7 +760,7 @@
       '<button type="button" data-act="share">مشاركة</button>' +
       '<button type="button" data-act="logout" class="danger">تسجيل الخروج</button>' +
       '</div>' : '';
-    var head = '<div class="wrap"><div class="top"><h1>حسابي</h1>' +
+    var head = '<div class="wrap"><div class="top"><h1>دفتر حسابات</h1>' +
       '<div class="topbtns"><button class="dots" id="menu" type="button" aria-label="القائمة" aria-haspopup="true" aria-expanded="' + (state.menu ? 'true' : 'false') + '">' + dots + '</button></div></div>' +
       menu +
       (state.shareMsg ? '<p class="sharemsg">' + esc(state.shareMsg) + '</p>' : '');
@@ -1693,6 +1696,11 @@
     };
     if ((el = document.getElementById('wird-open'))) el.onclick = openWird;
     if ((el = document.getElementById('wird-open2'))) el.onclick = openWird;
+    if ((el = document.getElementById('qgoto-go'))) el.onclick = function () {
+      var v = parseInt((document.getElementById('qgoto') || {}).value, 10);
+      if (!(v >= 1 && v <= 604)) return;
+      state.qpage = v; state.qview = 'read'; render();
+    };
   }
 
   function appUrl() {
