@@ -1,3 +1,4 @@
+@font-face{font-family:'AmiriQuran';src:url('fonts/amiri-quran.woff2') format('woff2');font-weight:400;font-style:normal;font-display:block;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{font-family:"Segoe UI",Tahoma,system-ui,sans-serif;background:linear-gradient(165deg,#e9f6ee 0%,#f6f2e2 55%,#eef6e9 100%);background-attachment:fixed;color:#1b2a41;min-height:100vh}
@@ -60,7 +61,7 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 .navbtn.on{color:#0f6b3d;background:#eaf5ee}
 .navbtn.on .navic{transform:translateY(-1px)}
 .navbtn{min-width:0}
-.navtx{font-size:9px;letter-spacing:-0.1px;white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;text-align:center;line-height:1.1;word-break:break-word}
+.navtx{font-size:9px;letter-spacing:-0.1px;white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;text-align:center;line-height:1.1;word-break:keep-all;overflow-wrap:normal}
 .navic svg{width:19px;height:19px}
 .memtap{flex:1;display:flex;flex-direction:column;gap:2px;align-items:flex-start;border:0;background:none;padding:2px 0;font-family:inherit;text-align:start;color:#1b2a41}
 .memtap b{font-size:14px;font-weight:700;line-height:1.35}
@@ -114,11 +115,11 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 .switch input:checked + span::after{transform:translateX(20px)}
 .prog{height:8px;background:#e8f1ea;border-radius:999px;overflow:hidden;margin:8px 0}
 .prog i{display:block;height:100%;background:#0f6b3d}
-.mus7af{direction:rtl;text-align:justify;font-size:19px;line-height:2.2;padding:4px 2px}
+.mus7af{direction:rtl;text-align:justify;font-size:21px;line-height:2.25;padding:4px 2px;font-family:'AmiriQuran','Noto Naskh Arabic','Segoe UI',serif;font-feature-settings:'liga' 1,'calt' 1}
 .mus7af .v{display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;padding:0 2px;margin:0 3px;border:1px solid #0f6b3d;border-radius:11px;color:#0f6b3d;font-size:11px;font-weight:700;vertical-align:middle;line-height:1}
 .surahead{text-align:center;color:#0f6b3d;font-weight:800;margin:14px 0 6px;font-size:15px;border-top:1px dashed #d8e6dc;padding-top:10px}
 .surahead:first-child{border-top:0;padding-top:0;margin-top:4px}
-.basmala{text-align:center;font-size:17px;margin:2px 0 10px;color:#1b2a41}
+.basmala{text-align:center;font-size:19px;margin:2px 0 12px;color:#1b2a41;font-family:'AmiriQuran','Noto Naskh Arabic','Segoe UI',serif}
 .qnav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .suralist{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .suralist button{font-family:inherit;font-size:13px;padding:9px 6px;border:1px solid #e2ece4;border-radius:10px;background:#fff;color:#1b2a41}
@@ -128,3 +129,5 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 .adhitem p{margin:0 0 6px;font-size:15px;line-height:1.95}
 .adhfoot{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .adhcount{font-size:12px;color:#0f6b3d;font-weight:700}
+
+@media (max-width:340px){.navtx{font-size:8px;letter-spacing:-0.35px}.navbtn{padding:4px 0}}

@@ -496,20 +496,22 @@
     });
     var ns = nset();
     var wd = getData().wird || { pos: 1, pages: 1 };
-    if (ns.wirdOn) {
-      for (var kw = 0; kw < 3; kw++) {
-        var atw = hmAt(ns.wirdTime, kw);
-        var pg = Math.min(604, Math.max(1, (Number(wd.pos) || 1) + kw * (Number(wd.pages) || 1)));
-        out.push({ id: 'wird-' + isoOfDay(new Date(atw)), at: atw, title: 'وِرد النهارده', body: 'صفحة ' + pg + ' — ' + qSuraName(pg) + ' · ' + (Number(wd.pages) || 1) + ' صفحة في اليوم' });
-      }
+    function nextAt(hhmm) {
+      var q = String(hhmm || '09:00').split(':').map(Number);
+      var d = new Date();
+      d.setHours(q[0] || 0, q[1] || 0, 0, 0);
+      if (d.getTime() <= now + 60000) d.setDate(d.getDate() + 1);
+      return d.getTime();
     }
-    if (ns.sabahOn) for (var ks = 0; ks < 7; ks++) { var ats = hmAt(ns.sabahTime, ks); out.push({ id: 'sabah-' + isoOfDay(new Date(ats)), at: ats, title: 'أذكار الصباح', body: adhShort(ks) }); }
-    if (ns.masaOn) for (var km = 0; km < 7; km++) { var atm = hmAt(ns.masaTime, km); out.push({ id: 'masa-' + isoOfDay(new Date(atm)), at: atm, title: 'أذكار المساء', body: adhShort(km + 3) }); }
+    if (ns.wirdOn) {
+      var pg = Math.min(604, Math.max(1, Number(wd.pos) || 1));
+      out.push({ id: 'wird', at: nextAt(ns.wirdTime), title: 'وِرد النهارده', body: 'صفحة ' + pg + ' — ' + qSuraName(pg) + ' · ' + (Number(wd.pages) || 1) + ' صفحة في اليوم' });
+    }
+    if (ns.sabahOn) out.push({ id: 'sabah', at: nextAt(ns.sabahTime), title: 'أذكار الصباح', body: adhShort(0) });
+    if (ns.masaOn) out.push({ id: 'masa', at: nextAt(ns.masaTime), title: 'أذكار المساء', body: adhShort(3) });
     if (ns.dayOn) {
-      var every = Math.max(1, Number(ns.dayEvery) || 2), from = Number(ns.dayFrom) || 9, to = Number(ns.dayTo) || 21, slot = 0;
-      for (var dd = 0; dd < 3; dd++) for (var hh = from; hh <= to; hh += every) {
-        out.push({ id: 'dhikr-' + dd + '-' + hh, at: hmAt(hh + ':00', dd), title: 'ذكر', body: adhShort(slot++) });
-      }
+      var every = Math.max(1, Number(ns.dayEvery) || 2), from = Number(ns.dayFrom) || 9, to = Number(ns.dayTo) || 21;
+      for (var hh = from; hh <= to; hh += every) out.push({ id: 'dhikr-' + hh, at: nextAt(hh + ':00'), title: 'ذكر', body: adhShort(hh) });
     }
     out = out.filter(function (r) { return r.at > now; }).sort(function (a, b) { return a.at - b.at; });
     return out.slice(0, NAT_MAX);
