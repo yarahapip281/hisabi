@@ -608,25 +608,19 @@
     return qRootView();
   }
   function qRootView() {
+    var sec = state.qsec === 'adh' ? 'adh' : 'quran';
+    var tabs = '<div class="qsec">' +
+      '<button class="qtab' + (sec === 'quran' ? ' on' : '') + '" data-qsec="quran">القرآن</button>' +
+      '<button class="qtab' + (sec === 'adh' ? ' on' : '') + '" data-qsec="adh">الأذكار</button></div>';
+    return tabs + (sec === 'adh' ? qAdhRoot() : qQuranRoot());
+  }
+  function qQuranRoot() {
     var ns = nset();
     var w = wirdNow();
     var pos = Math.min(604, Math.max(1, Number(w.pos) || 1));
     var pages = Math.min(20, Math.max(1, Number(w.pages) || 1));
     var pct = Math.round((pos - 1) / 604 * 100);
-    var secs = (window.ADHKAR && window.ADHKAR.sections) || [];
-    var everyTxt = ns.dayEvery === 1 ? 'كل ساعة' : (ns.dayEvery === 2 ? 'كل ساعتين' : 'كل ' + arNum(ns.dayEvery) + ' ساعات');
-    return '<div class="card"><h2>قرآن وأذكار</h2>' +
-      '<div class="box notif"><p class="ttl">إشعارات القرآن والأذكار</p>' +
-      (nat() ? natStatus() : '<p class="fine">الإشعارات بتشتغل من تطبيق «دفتر حسابات» على التليفون.</p>') +
-      setRow('wirdOn', 'وِرد يومي', 'إشعار بصفحة النهارده', 'wirdTime') +
-      setRow('sabahOn', 'أذكار الصباح', 'إشعار كل يوم', 'sabahTime') +
-      setRow('masaOn', 'أذكار المساء', 'إشعار كل يوم', 'masaTime') +
-      setRow('dayOn', 'ذكر على مدار اليوم', 'من ' + arNum(ns.dayFrom) + ' الصبح لـ ' + arNum(ns.dayTo) + ' بالليل، ' + everyTxt, '') +
-      (ns.dayOn ? '<div class="buckets" style="grid-template-columns:repeat(4,1fr)">' + [1, 2, 3, 4].map(function (h) {
-        return '<button class="tab' + (Number(ns.dayEvery) === h ? ' on' : '') + '" data-nevery="' + h + '">' + (h === 1 ? 'كل ساعة' : h === 2 ? 'كل ساعتين' : arNum(h) + ' ساعات') + '</button>';
-      }).join('') + '</div>' : '') +
-      '</div></div>' +
-      '<div class="card"><h2>وِردي</h2>' +
+    return '<div class="card"><h2>وِردي</h2>' +
       '<p class="fine">إنت عند صفحة <b>' + arNum(pos) + '</b> من ٦٠٤ — سورة ' + esc(qSuraName(pos)) + '</p>' +
       '<div class="prog"><i style="width:' + pct + '%"></i></div>' +
       '<p class="fine">خلصت ' + arNum(pos - 1) + ' صفحة (' + arNum(pct) + '٪) · النهارده: ' + arNum(Number(w.done) || 0) + ' من ' + arNum(pages) + '</p>' +
@@ -640,11 +634,27 @@
       '<p class="fine">نص عثماني مطابق لمصحف المدينة، ٦٠٤ صفحة.</p>' +
       '<div class="buckets" style="grid-template-columns:repeat(2,1fr)"><button class="btn" id="wird-open2">افتح صفحة ' + arNum(pos) + '</button>' +
       '<button class="tab" data-qview="sura">فهرس السور</button></div></div>' +
-      '<div class="card"><h2>الأذكار</h2>' +
+      '<div class="card"><p class="fine">إشعارات الوِرد والأذكار بتتظبط من زرار «الأذكار» اللي فوق.</p></div>';
+  }
+  function qAdhRoot() {
+    var ns = nset();
+    var secs = (window.ADHKAR && window.ADHKAR.sections) || [];
+    var everyTxt = ns.dayEvery === 1 ? 'كل ساعة' : (ns.dayEvery === 2 ? 'كل ساعتين' : 'كل ' + arNum(ns.dayEvery) + ' ساعات');
+    return '<div class="card"><h2>الأذكار</h2>' +
       (secs.length ? secs.map(function (s) {
         return '<button class="homerow" data-adh="' + s.id + '"><span>' + esc(s.name) + '<br><small>' + esc(s.hint) + '</small></span><b>' + arNum(s.items.length) + '<br><small>ذكر</small></b></button>';
       }).join('') : '<p class="fine">بجيب الأذكار…</p>') +
-      '<p class="fine">المصدر: حصن المسلم من أذكار الكتاب والسنة — د. سعيد بن علي بن وهف القحطاني.</p></div>';
+      '<p class="fine">المصدر: حصن المسلم من أذكار الكتاب والسنة — د. سعيد بن علي بن وهف القحطاني.</p></div>' +
+      '<div class="card"><div class="box notif"><p class="ttl">إشعارات القرآن والأذكار</p>' +
+      (nat() ? natStatus() : '<p class="fine">الإشعارات بتشتغل من تطبيق «دفتر حسابات» على التليفون.</p>') +
+      setRow('wirdOn', 'وِرد يومي', 'إشعار بصفحة النهارده', 'wirdTime') +
+      setRow('sabahOn', 'أذكار الصباح', 'إشعار كل يوم', 'sabahTime') +
+      setRow('masaOn', 'أذكار المساء', 'إشعار كل يوم', 'masaTime') +
+      setRow('dayOn', 'ذكر على مدار اليوم', 'من ' + arNum(ns.dayFrom) + ' الصبح لـ ' + arNum(ns.dayTo) + ' بالليل، ' + everyTxt, '') +
+      (ns.dayOn ? '<div class="buckets" style="grid-template-columns:repeat(4,1fr)">' + [1, 2, 3, 4].map(function (h) {
+        return '<button class="tab' + (Number(ns.dayEvery) === h ? ' on' : '') + '" data-nevery="' + h + '">' + (h === 1 ? 'كل ساعة' : h === 2 ? 'كل ساعتين' : arNum(h) + ' ساعات') + '</button>';
+      }).join('') + '</div>' : '') +
+      '</div></div>';
   }
   function qReadView() {
     var p = Math.min(604, Math.max(1, Number(state.qpage) || 1));
@@ -1656,6 +1666,9 @@
     });
     document.querySelectorAll('[data-adhcount]').forEach(function (b) {
       b.onclick = function () { var k = b.getAttribute('data-adhcount'); state.adhC[k] = (Number(state.adhC[k]) || 0) + 1; render(); };
+    });
+    document.querySelectorAll('[data-qsec]').forEach(function (b) {
+      b.onclick = function () { state.qsec = b.getAttribute('data-qsec'); render(); };
     });
     document.querySelectorAll('[data-nset]').forEach(function (b) {
       b.onchange = function () {
