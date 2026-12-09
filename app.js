@@ -609,6 +609,88 @@
     while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (ps[mid] <= i) lo = mid; else hi = mid - 1; }
     return lo + 1;
   }
+  var qIdx = null;
+  function qNorm(t) {
+    return String(t == null ? '' : t)
+      .replace(/[\u0610-\u061A\u064B-\u0655\u0656-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g, '')
+      .replace(/[\u0622\u0623\u0625\u0627\u0671]/g, '\u0627')
+      .replace(/\u0649/g, '\u064A').replace(/\u0626/g, '\u064A').replace(/\u0624/g, '\u0648')
+      .replace(/\u0629/g, '\u0647')
+      .replace(/[\u200C-\u200F\uFEFF]/g, '')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function qWords() {
+    if (qIdx) return qIdx;
+    var Q = qData(); if (!Q) return null;
+    qIdx = Q.v.map(function (t) { return qNorm(t); });
+    return qIdx;
+  }
+  function qSearch(q) {
+    var idx = qWords(); if (!idx) return { hits: [], mode: 'none' };
+    var n = qNorm(q);
+    if (n.length < 2) return { hits: [], mode: 'short' };
+    var words = n.split(' '), hits = [], loose = [];
+    for (var i = 0; i < idx.length; i++) {
+      var w = idx[i].split(' ');
+      var all = true;
+      for (var k = 0; k < words.length; k++) if (w.indexOf(words[k]) < 0) { all = false; break; }
+      if (all) hits.push(i);
+      else if (loose.length < 400 && idx[i].indexOf(n) >= 0) loose.push(i);
+    }
+    if (hits.length) return { hits: hits, mode: 'word' };
+    return { hits: loose, mode: loose.length ? 'part' : 'none' };
+  }
+  function qMapNorm(raw) {
+    var out = '', map = [];
+    for (var k = 0; k < raw.length; k++) {
+      var c = raw.charAt(k);
+      if (/\s/.test(c)) {
+        if (out.charAt(out.length - 1) !== ' ') { out += ' '; map.push(k); }
+        continue;
+      }
+      var n = qNorm(c);
+      if (!n) continue;
+      for (var j = 0; j < n.length; j++) { out += n.charAt(j); map.push(k); }
+    }
+    return { n: out, map: map };
+  }
+  function qSnippet(raw, words) {
+    var m = qMapNorm(raw), at = -1;
+    for (var k = 0; k < words.length && at < 0; k++) {
+      var re = new RegExp('(^| )' + words[k].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '( |$)');
+      var hit = re.exec(m.n);
+      if (hit) at = hit.index + (hit[1] ? 1 : 0);
+    }
+    if (at < 0) return esc(raw.length > 150 ? raw.slice(0, 150) + '…' : raw);
+    var s0 = m.map[at], e0 = m.map[Math.min(m.map.length - 1, at + words.join(' ').length - 1)] + 1;
+    var from = Math.max(0, s0 - 60), to = Math.min(raw.length, e0 + 90);
+    if (from > 0) { var sp = raw.indexOf(' ', from); if (sp >= 0 && sp < s0) from = sp + 1; }
+    if (to < raw.length) { var sp2 = raw.indexOf(' ', to); if (sp2 > 0) to = sp2; }
+    return (from > 0 ? '… ' : '') + esc(raw.slice(from, s0)) + '<b class="hl">' + esc(raw.slice(s0, e0)) + '</b>' + esc(raw.slice(e0, to)) + (to < raw.length ? ' …' : '');
+  }
+  function qSearchCard() {
+    var q = state.qsearch || '';
+    if (!qData()) { qLoad(); return '<div class="card"><h2>بحث في القرآن</h2><p class="fine">بجيب المصحف…</p>' + (state.qerr ? '<p class="err">' + esc(state.qerr) + '</p>' : '') + '</div>'; }
+    var box = '<div class="card"><h2>بحث في القرآن</h2>' +
+      '<input id="qsearch" type="search" value="' + esc(q) + '" placeholder="اكتب كلمة… مثال: قل" ' +
+      'style="width:100%;font-family:inherit;font-size:16px;padding:12px;border:1px solid #cfe0d5;border-radius:12px;background:#fff">' +
+      '<button class="btn" id="qsearch-go" style="width:100%;margin-top:8px">ابحث</button>';
+    if (!q) return box + '<p class="fine">البحث بيتجاهل التشكيل وعلامات الوقف وفروق الهمزات.</p></div>';
+    var r = qSearch(q);
+    if (r.mode === 'short') return box + '<p class="fine">اكتب حرفين على الأقل.</p></div>';
+    if (!r.hits.length) return box + '<p class="fine">مفيش نتائج لـ«' + esc(q) + '».</p></div>';
+    var shown = r.hits.slice(0, 300), html = '';
+    html += '<p class="fine">' + arNum(r.hits.length) + ' نتيجة' + (r.hits.length > shown.length ? ' — بأول ' + arNum(shown.length) : '') +
+      (r.mode === 'part' ? ' (بحث بالحروف جوه الكلمة)' : '') + '، بترتيب المصحف</p>';
+    var Q = qData();
+    for (var k = 0; k < shown.length; k++) {
+      var i = shown[k], rf = qRef(i), pg = pageOfVerse(i);
+      html += '<button class="qres" data-qgo="' + i + '">' +
+        '<b>سورة ' + esc(QNAMES[rf[0] - 1]) + ' · آية ' + arNum(rf[1]) + ' · صفحة ' + arNum(pg) + '</b>' +
+        '<span>' + qSnippet(Q.v[i], qNorm(q).split(' ')) + '</span></button>';
+    }
+    return box + html + '</div>';
+  }
   function natStatus() {
     var st = natState() || {};
     var cnt = Number(st.count) || 0;
@@ -636,6 +718,7 @@
   }
   function qRootView() {
     var sec = state.qsec === 'adh' ? 'adh' : 'quran';
+    if (!window.QURAN && !state.qerr) qLoad();
     var tabs = '<div class="qsec">' +
       '<button class="qtab' + (sec === 'quran' ? ' on' : '') + '" data-qsec="quran">القرآن</button>' +
       '<button class="qtab' + (sec === 'adh' ? ' on' : '') + '" data-qsec="adh">الأذكار</button></div>';
@@ -648,7 +731,7 @@
     var stop = lastPage();
     var pages = Math.min(20, Math.max(1, Number(w.pages) || 1));
     var pct = Math.round((pos - 1) / 604 * 100);
-    return '<div class="card"><h2>وِردي</h2>' +
+    return qSearchCard() + '<div class="card"><h2>وِردي</h2>' +
       '<p class="fine">إنت عند صفحة <b>' + arNum(pos) + '</b> من ٦٠٤ — سورة ' + esc(qSuraName(pos)) + '</p>' +
       '<div class="prog"><i style="width:' + pct + '%"></i></div>' +
       '<p class="fine">خلصت ' + arNum(pos - 1) + ' صفحة (' + arNum(pct) + '٪) · النهارده: ' + arNum(Number(w.done) || 0) + ' من ' + arNum(pages) + '</p>' +
@@ -1697,6 +1780,26 @@
     });
     document.querySelectorAll('[data-adhcount]').forEach(function (b) {
       b.onclick = function () { var k = b.getAttribute('data-adhcount'); state.adhC[k] = (Number(state.adhC[k]) || 0) + 1; render(); };
+    });
+    if ((el = document.getElementById('qsearch-go'))) {
+      var doSearch = function () {
+        var box = document.getElementById('qsearch');
+        state.qsearch = (box && box.value || '').trim();
+        render();
+      };
+      el.onclick = doSearch;
+      var box = document.getElementById('qsearch');
+      if (box) box.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } };
+    }
+    document.querySelectorAll('[data-qgo]').forEach(function (b) {
+      b.onclick = function () {
+        var i = parseInt(b.getAttribute('data-qgo'), 10);
+        if (!(i >= 0)) return;
+        state.qpage = pageOfVerse(i);
+        state.qview = 'read';
+        rememberPage(state.qpage);
+        render();
+      };
     });
     document.querySelectorAll('[data-qsec]').forEach(function (b) {
       b.onclick = function () { state.qsec = b.getAttribute('data-qsec'); render(); };
