@@ -445,10 +445,73 @@
     }).catch(function () { return false; });
   }
 
+  // ---- إشعارات التطبيق (أندرويد) ----
+  var NAT_HOUR = 9, NAT_MONTHS = 12, NAT_MAX = 250;
+  var natLast = '';
+  function nat() {
+    try { return (typeof window.NativeNotify !== 'undefined' && window.NativeNotify) ? window.NativeNotify : null; } catch (e) { return null; }
+  }
+  function natState() {
+    var b = nat(); if (!b || !b.state) return null;
+    try { return JSON.parse(b.state()); } catch (e) { return null; }
+  }
+  function natDays(n) { return n === 1 ? 'يوم' : (n === 2 ? 'يومين' : n + ' أيام'); }
+  function natAt(day, h) { var d = new Date(day.getTime()); d.setHours(h, 0, 0, 0); return d.getTime(); }
+  function isoOfDay(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function fmtWhen(ms) {
+    var d = new Date(ms);
+    if (!isFinite(d.getTime())) return '';
+    return dmy(isoOfDay(d)) + ' الساعة ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function natPayload() {
+    var out = [], now = Date.now(), DAY = 86400000;
+    notes().forEach(function (n) {
+      if (!n.date) return;
+      var p = String(n.date).split('-').map(Number);
+      if (p.length < 3 || !p[0] || !p[1] || !p[2]) return;
+      var day = new Date(p[0], p[1] - 1, p[2], 0, 0, 0, 0);
+      if (!isFinite(day.getTime())) return;
+      var txt = n.text || 'تذكار';
+      var lead = leadOf(n);
+      var at = natAt(day, NAT_HOUR);
+      if (lead > 0) out.push({ id: 'note-' + n.id + '-' + n.date + '-l', at: at - lead * DAY, title: 'تذكار بعد ' + natDays(lead), body: txt + ' — يوم ' + dmy(n.date) });
+      out.push({ id: 'note-' + n.id + '-' + n.date + '-d', at: at, title: 'تذكار النهارده', body: txt });
+    });
+    debts().forEach(function (x) {
+      if (rem(x) <= 0) return;
+      var base = nextDue(x); if (!base) return;
+      var dom = domOf(x), lead = leadOf(x), left = instLeft(x);
+      var recurring = num(x.monthly) > 0 || dom > 0;
+      var count = recurring ? Math.min(left > 0 ? left : NAT_MONTHS, NAT_MONTHS) : 1;
+      var side = sideOf(x) === 'them' ? 'ليّا' : 'عليّا';
+      var amount = num(x.monthly) > 0 ? Math.min(num(x.monthly), rem(x)) : rem(x);
+      for (var k = 0; k < count; k++) {
+        var day = k === 0 ? new Date(base.getTime()) : addMonths(base, k, dom || base.getDate());
+        var iso = isoOfDay(day);
+        var at = natAt(day, NAT_HOUR);
+        var line = side + ' · ' + x.name + ' · ' + money(amount) + ' ج.م — يوم ' + dmy(iso);
+        if (lead > 0) out.push({ id: 'due-' + x.id + '-' + iso + '-l', at: at - lead * DAY, title: 'قسط بعد ' + natDays(lead), body: line });
+        out.push({ id: 'due-' + x.id + '-' + iso + '-d', at: at, title: 'النهارده قسط', body: line });
+      }
+    });
+    out = out.filter(function (r) { return r.at > now; }).sort(function (a, b) { return a.at - b.at; });
+    return out.slice(0, NAT_MAX);
+  }
+  function natSync(force) {
+    var b = nat(); if (!b || !b.sync) return;
+    var s;
+    try { s = JSON.stringify(natPayload()); } catch (e) { return; }
+    if (!force && s === natLast) return;
+    natLast = s;
+    try { b.sync(s); } catch (e) {}
+  }
+  window.__nativeRefresh = function () { natLast = ''; if (state.user) render(); };
+
   // ---- rendering ----
   function render() {
     if (!state.user) { root.innerHTML = authView(); bindAuth(); return; }
     fixCats();
+    natSync();
     root.innerHTML = appView(); bindApp();
   }
 
@@ -871,7 +934,19 @@
       ? 'إشعار قبل ميعاد التذكار بالمدة اللي انت تحددها، ويوم الميعاد نفسه.'
       : 'إشعار قبل القسط بالمدة اللي انت تحددها (5 أيام افتراضي)، وإشعار تاني يوم القسط نفسه.';
     var body;
-    if (state.pushOn) body = '<p class="okline">التذكير شغال على التليفون ده ✓</p>';
+    var nb = nat();
+    if (nb) {
+      var st = natState() || {};
+      var cnt = Number(st.count) || 0;
+      var nx = Number(st.next) || 0;
+      var tryBtn = '<button class="tiny" id="nat-test" style="width:100%;margin-top:8px">جرّب الإشعار دلوقتي</button>';
+      if (st.perm === 'granted' && cnt > 0) body = '<p class="okline">التذكير شغال ✓ — ' + cnt + ' تذكير متظبط على التليفون' + (nx > 0 ? '، أقربهم ' + fmtWhen(nx) : '') + '</p>' + tryBtn;
+      else if (st.perm === 'granted') body = '<p class="fine">الإشعارات مسموحة، بس مفيش حاجة متظبطة — ضيف تذكار أو التزام بتاريخ.</p>' + tryBtn;
+      else if (st.perm === 'denied') body = '<p class="err">الإشعارات مقفولة للتطبيق ده — افتحها من إعدادات الموبايل.</p><button class="btn" id="nat-settings">افتح إعدادات الإشعارات</button>';
+      else body = '<p class="fine">محتاج توافق على الإشعارات عشان التذكير يشتغل.</p><button class="btn" id="enable-push">فعّل التذكير</button>';
+      if (st.perm === 'granted' && st.exact === false) body += '<p class="fine">كمان اسمح بـ«التذكير الدقيق» عشان الإشعار يجي في ميعاده بالظبط.</p><button class="tiny" id="nat-exact" style="width:100%;margin-top:6px">اسمح بالتذكير الدقيق</button>';
+    }
+    else if (state.pushOn) body = '<p class="okline">التذكير شغال على التليفون ده ✓</p>';
     else if (!pushSupported()) body = '<p class="fine">المتصفح ده مش بيدعم الإشعارات — افتح التطبيق من كروم على أندرويد.</p>';
     else if (('Notification' in window) && Notification.permission === 'denied') body = '<p class="err">الإشعارات مقفولة للتطبيق ده — افتحها من إعدادات الكروم.</p>';
     else body = '<p class="fine">لو سايبه مقفول، مش هيجيلك أي إشعار يوم الميعاد.</p><button class="btn" id="enable-push">فعّل التذكير</button>';
@@ -1133,7 +1208,12 @@
         render();
       };
     });
+    if ((el = document.getElementById('nat-test'))) el.onclick = function () { var b = nat(); if (b && b.test) b.test(); };
+    if ((el = document.getElementById('nat-settings'))) el.onclick = function () { var b = nat(); if (b && b.settings) b.settings(); };
+    if ((el = document.getElementById('nat-exact'))) el.onclick = function () { var b = nat(); if (b && b.ask) b.ask(); };
     if ((el = document.getElementById('enable-push'))) el.onclick = function () {
+      var nb2 = nat();
+      if (nb2 && nb2.ask) { nb2.ask(); setTimeout(function () { natLast = ''; render(); }, 900); return; }
       if (!pushSupported()) return fail('المتصفح ده مش بيدعم الإشعارات — افتح التطبيق من كروم على أندرويد');
       Notification.requestPermission().then(function (perm) {
         if (perm !== 'granted') { fail(perm === 'denied' ? 'الإشعارات مقفولة للتطبيق ده — افتحها من إعدادات الكروم' : 'لازم توافق على الإشعارات عشان التذكير يشتغل'); return; }
