@@ -2006,7 +2006,7 @@
       var tc = state.delId === x.id
         ? '<button class="tiny rowdel" data-del-confirm="' + esc(x.id) + '">تأكيد الحذف</button>'
         : '<button class="tiny" data-del="' + esc(x.id) + '" aria-label="حذف">🗑️</button>';
-      return '<div class="row trrow"><span class="rl tr"><span class="rlname">' + esc(tn) + '</span><span class="rlmeta">' + esc(tm) + '</span></span><b class="amt tr">' + money(x.amount) + ' ج.م</b>' + tc + '</div>';
+      return '<div class="row trrow"><span class="rl tr"><span class="rlname">' + esc(tn) + '</span><span class="rlmeta">' + esc(tm) + '</span></span><b class="amt tr">' + money(x.amount) + '\u00a0ج.م</b>' + tc + '</div>';
     }
     var isIn = typ(x) === 'in';
     var name = (isIn ? 'وارد' : (x.cat || 'خارج')) + (x.note ? ' — ' + x.note : '');
@@ -2014,7 +2014,7 @@
     var ctrl = state.delId === x.id
       ? '<button class="tiny rowdel" data-del-confirm="' + esc(x.id) + '">تأكيد الحذف</button>'
       : '<button class="tiny" data-del="' + esc(x.id) + '" aria-label="حذف">🗑️</button>';
-    return '<div class="row"><span class="rl' + (isIn ? ' in' : '') + '"><span class="rlname">' + esc(name) + '</span><span class="rlmeta">' + esc(meta) + '</span></span><b class="amt' + (isIn ? ' in' : '') + '">' + (isIn ? '+' : '-') + money(x.amount) + ' ج.م</b>' + ctrl + '</div>';
+    return '<div class="row"><span class="rl' + (isIn ? ' in' : '') + '"><span class="rlname">' + esc(name) + '</span><span class="rlmeta">' + esc(meta) + '</span></span><b class="amt' + (isIn ? ' in' : '') + '">' + '\u2066' + (isIn ? '+' : '-') + money(x.amount) + '\u2069\u00a0ج.م</b>' + ctrl + '</div>';
   }
 
   // ---- events ----
