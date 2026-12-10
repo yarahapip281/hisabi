@@ -44,14 +44,6 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 .calcres small{font-size:11px;color:#5b6b5f;margin-top:-2px}
 .crescap{font-size:11.5px;color:#4b5563;line-height:1.2;overflow-wrap:break-word}
 .cressub{font-size:10.5px;color:#5b6b5f;line-height:1.25;overflow-wrap:break-word}
-.unitrow{display:flex;gap:6px;margin-top:6px}
-.ubtn{flex:1 1 0;min-height:36px;border:1px solid #dfe3e8;background:#fff;border-radius:10px;font-family:inherit;font-size:12.5px;font-weight:700;color:#4b5563;padding:2px}
-.ubtn.on{background:#1b2a41;color:#fff;border-color:#1b2a41}
-.trow{display:flex;align-items:center;gap:6px;padding:8px 2px;border-bottom:1px dashed #e6ece7;font-size:13.5px}
-.tplace{flex:1 1 auto;min-width:0;font-weight:700;color:#1b2a41;overflow-wrap:break-word}
-.tkm{color:#5b6b5f;white-space:nowrap;font-size:12.5px}
-.trow b{color:#0f6b3d;white-space:nowrap;font-size:13.5px}
-.trow .tiny{padding:3px 7px;font-size:14px;min-height:30px;min-width:32px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px}
 .topnav{display:flex;gap:5px;flex:1 1 auto;min-width:0}
 .topbtn{flex:1 1 0;min-width:0;min-height:40px;border:1px solid #cfe0d5;background:#fff;border-radius:11px;font-family:inherit;font-size:clamp(9.5px,3.1vw,11.5px);font-weight:700;color:#1b2a41;padding:4px 1px;line-height:1.2;white-space:normal;overflow-wrap:break-word;text-align:center;letter-spacing:-0.1px}
