@@ -1835,6 +1835,10 @@
       '<button class="btn alt" id="bk-copy" type="button">نسخ السجل</button>' +
       '<button class="btn alt" id="bk-copy-img" type="button">نسخ السجل مع الصور</button>' +
       '<button class="btn" id="bk-open" type="button">استيراد السجل</button>' +
+      (state.user && state.user.local
+        ? '<button class="btn alt" id="bk-account" type="button">دخول بحسابي (عشان السجل يبان في عدادي)</button>' +
+          '<p class="fine" style="margin:6px 0 0">ده اختياري: بيدخل بحسابك ويرفع السجل والضبط على حسابك عشان تلاقيهم في «عدادي» على الموبايل. مفيش حاجة هتتمسح من هنا.</p>'
+        : '') +
       (fuelMovedCount() > 0 ? '<p class="okmsg">رجّعنا ' + nfmt(fuelMovedCount()) + ' مشوار من سجلك القديم ✓</p>' : '') +
       (state.bkMsg ? '<p class="okmsg">' + esc(state.bkMsg) + '</p>' : '') +
       (state.bkText ? '<label class="field"><span>النص جاهز — لو مااتنسخش لوحده دوس عليه مطوّل واعمل «تحديد الكل» بعدين «نسخ»</span><textarea id="bk-out" rows="3" readonly>' + esc(state.bkText) + '</textarea></label>' : '') +
@@ -1888,6 +1892,49 @@
     write('fuelmoved:' + state.user.id, { at: Date.now(), trips: added, fuel: tookFuel });
     return added;
   }
+  // دمج أي مشاوير محلية قديمة (زي مفتاح «تسعيرة» اللي في المتصفح) في حساب المستخدم —
+  // بيشتغل كل مرة يفتح فيها البرنامج وهو مسجل دخول، وبيعمل دمج بس: مايمسحش حاجة،
+  // وبيتجاهل أي مشوار اتمسح (اللي في tomb) عشان مايرجعوش تاني.
+  function adoptLocalTrips() {
+    if (!state.user) return 0;
+    var d = getData();
+    if (!Array.isArray(d.trips)) d.trips = [];
+    var have = {};
+    d.trips.forEach(function (t) { if (t && t.id) have[t.id] = 1; });
+    var found = [], fuelOld = null, fuelOldUpd = -1, added = 0;
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf(P) !== 0) continue;
+        var rest = k.slice(P.length);
+        if (!/^u:.+:money$/.test(rest)) continue;
+        if (rest === dataKey(state.user.id)) continue;
+        var v = null;
+        try { v = JSON.parse(localStorage.getItem(k)); } catch (e) { continue; }
+        if (!v || typeof v !== 'object') continue;
+        if (Array.isArray(v.trips)) found = found.concat(v.trips);
+        if (v.fuel && typeof v.fuel === 'object' && num(v.fuelUpd) >= fuelOldUpd) { fuelOld = v.fuel; fuelOldUpd = num(v.fuelUpd); }
+      }
+    } catch (e) {}
+    found.forEach(function (t) {
+      if (!t || typeof t !== 'object') return;
+      if (t.id && have[t.id]) return;
+      if (t.id && d.tomb && num(d.tomb[t.id]) >= num(t.upd || t.ts || 0)) return;
+      var c = {};
+      Object.keys(t).forEach(function (kk) { c[kk] = t[kk]; });
+      if (!c.id) c.id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      if (!c.upd) c.upd = num(c.ts) || Date.now();
+      d.trips.push(c); have[c.id] = 1; added++;
+    });
+    if (added) {
+      d.trips.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
+      d.tripsUpd = Date.now();
+      if (fuelOld && (!d.fuel || !(num(d.fuel.price) > 0) || !(num(d.fuel.kml) > 0))) { d.fuel = JSON.parse(JSON.stringify(fuelOld)); d.fuelUpd = Date.now(); }
+      persistData(d);
+    }
+    return added;
+  }
+
   function fuelMovedCount() { var f = state.user ? read('fuelmoved:' + state.user.id, null) : null; return f && f.trips ? num(f.trips) : 0; }
 
   function fuelLogPage() {
@@ -2414,7 +2461,7 @@
         setSession({ userId: user.id }, state.remember);
         state.user = user; state.err = '';
         var moved = migrate();
-        var fmoved = fuelMigrate();
+        var fmoved = fuelMigrate() + adoptLocalTrips();
         render();
         if (user.remote) syncPull().then(function () { render(); });
         if (moved) setTimeout(function () { alert('اتنقل ' + moved + ' حركة من مصاري'); }, 300);
@@ -2433,7 +2480,7 @@
       if (!user && !u) return fail('مفيش حساب بالاسم ده على الجهاز — لو أول مرة على الجهاز ده ادخل برقم التليفون');
       if (user && !user.stale && hash(p, user.salt) === user.hash) {
         setSession({ userId: user.id }, state.remember);
-        state.user = user; state.err = ''; fuelMigrate(); render();
+        state.user = user; state.err = ''; fuelMigrate(); adoptLocalTrips(); render();
         if (user.remote) syncPull().then(function () { render(); });
         return;
       }
@@ -2449,7 +2496,7 @@
           var nu = { id: (old && old.id) || ('u' + Date.now().toString(36)), username: (old && old.username) || (phone(idv) ? '' : String(idv).trim().toLowerCase()), name: r2.name || (old && old.name) || u, phone: u, email: (old && old.email) || '', photo: (old && old.photo) || '', salt: res.salt, hash: h, role: 'owner', remote: r2.user_id, createdAt: (old && old.createdAt) || Date.now() };
           saveUsers(users().filter(function (x) { return x.phone !== u; }).concat([nu]));
           setSession({ userId: nu.id }, state.remember);
-          state.user = nu; state.err = ''; fuelMigrate(); render();
+          state.user = nu; state.err = ''; fuelMigrate(); adoptLocalTrips(); render();
           syncPull().then(function () { render(); });
         });
       });
@@ -2884,10 +2931,14 @@
     var bkC = document.getElementById('bk-copy');
     if (bkC) bkC.onclick = function () {
       state.bkText = bkText(false); state.bkMsg = ''; state.bkErr = '';
+      var up = (state.user && !state.user.local && state.user.remote);
+      if (up) { try { adoptLocalTrips(); } catch (e) {} }
       render(); bkShow('bk-out');
       copyText(state.bkText, function (ok) {
-        state.bkMsg = ok ? 'اتنسخ ✓ — افتح «عدادي» على الموبايل والسجل واعمل «استيراد السجل» والصقه.' : 'النسخ التلقائي مرفوض من المتصفح — النص تحت جاهز، دوس عليه مطوّل وانسخه.';
+        state.bkMsg = (ok ? 'اتنسخ ✓' : 'النسخ التلقائي مرفوض من المتصفح — النص تحت جاهز، دوس عليه مطوّل وانسخه.')
+          + (up ? ' وبيترفع على حسابك عشان تلاقيه في عدادي.' : '');
         render(); bkShow('bk-out');
+        if (up) syncCycle().then(function () { render(); });
       });
     };
     var bkCI = document.getElementById('bk-copy-img');
@@ -2898,6 +2949,11 @@
         state.bkMsg = ok ? 'اتنسخ مع الصور ✓ — النص كبير شوية، استنى ثانية وأنت بتلزقه.' : 'النسخ التلقائي مرفوض — النص تحت جاهز، دوس عليه مطوّل وانسخه.';
         render(); bkShow('bk-out');
       });
+    };
+    var bkAcc = document.getElementById('bk-account');
+    if (bkAcc) bkAcc.onclick = function () {
+      state.user = null; state.mode = 'login'; state.err = ''; state.loginPhone = ''; state.loginPass = '';
+      render(); window.scrollTo(0, 0);
     };
     var bkO = document.getElementById('bk-open');
     if (bkO) bkO.onclick = function () {
@@ -3108,14 +3164,18 @@
 
   function boot() {
     // حساب واحد للبرنامجين: نفس نظام حسابات «حسابي» (Supabase) — والبيانات على الجهاز كمان
+    // الموقع بيفضل شغال من غير دخول زي الأول (سجلّه مايتغيّرش)، والتطبيق هو اللي بيطلب دخول.
+    var isApp = (location.protocol === 'file:' || /androidplatform/.test(String(location.host || '')));
     var s = session();
     var u = null;
     if (s) u = users().filter(function (x) { return x.id === s.userId; })[0] || null;
+    if (!u && !isApp) u = { id: 'tas3ira', name: APPNAME, local: true };
     state.user = u || null;
     state.tab = 'fuel';
     state.remember = true;
-    if (state.user) { try { fuelMigrate(); } catch (e) {} }
+    if (state.user) { try { fuelMigrate(); } catch (e) {} try { adoptLocalTrips(); } catch (e) {} }
     render();
+    if (state.user && !state.user.local && state.user.remote) { try { syncPush(); } catch (e) {} }
     if (state.user && state.user.remote) syncPull().then(function () { render(); });
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   }
