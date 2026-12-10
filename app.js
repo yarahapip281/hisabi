@@ -1192,7 +1192,8 @@
         '</div>' +
         '<p class="fine" style="margin:6px 0 0">كل بند بيتحسب للكيلو لوحده: سعره ÷ الكيلومترات بتاعته. الكاوتش والنظافة لو صفر مش هيتحسبوا.</p>' +
         '<p class="fine" style="margin:4px 0 0">التعديلات متتحفظش غير لما تدوس «حفظ».</p>' +
-        '<button class="btn" id="fuel-save" type="button">حفظ</button></div>' : '';
+        '<button class="btn" id="fuel-save" type="button">حفظ</button>' +
+        '<button class="tiny" id="fuel-close" type="button" style="width:100%;margin-top:8px">قفل الضبط</button></div>' : '';
     return '<div class="card">' + head + settings +
       field('مشيت كام كيلو؟', 'fkm', f.km, 'مثال: 15', 'tel', 'numeric') +
       '<div id="fuelres">' + fuelResHtml() + '</div>' +
@@ -2024,10 +2025,19 @@
     var fsave = null;
     var gearEl = document.getElementById('fuel-gear');
     if (gearEl) gearEl.onclick = function () {
-      var wasOpen = gearEl.getAttribute('data-fopen') === '1';
+      // الترس بيفتح الضبط بس. القفل بقى بزرار «قفل الضبط» أو «حفظ» — عشان أي لمسة زيادة
+      // (الموبايل ساعات بيطلع كليكتين على نفس اللمسة) ما تقفلش الضبط وهو بيكتب.
+      if (gearEl.getAttribute('data-fopen') === '1') return;
       state.fuelSaved = false;
-      if (wasOpen) { state.fuelOpen = false; state.fuelDraft = null; }
-      else { state.fuelDraft = JSON.parse(JSON.stringify(getData().fuel || {})); state.fuelOpen = true; }
+      state.fuelDraft = JSON.parse(JSON.stringify(getData().fuel || {}));
+      state.fuelOpen = true;
+      render();
+    };
+    var closeEl = document.getElementById('fuel-close');
+    if (closeEl) closeEl.onclick = function () {
+      state.fuelSaved = false;
+      state.fuelOpen = false;
+      state.fuelDraft = null;
       render();
     };
     var saveEl = document.getElementById('fuel-save');
