@@ -14,6 +14,7 @@
   function write(k, v) { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) {} }
   function num(v) { var x = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(x) ? x : 0; }
   function money(n) { return num(n).toFixed(2); }
+  function nfmt(n) { return String(Math.round(num(n) * 100) / 100); }
   function dn(ts) { var d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function dmy(s) { s = String(s || ''); return s.length >= 10 ? s.slice(8, 10) + '-' + s.slice(5, 7) + '-' + s.slice(0, 4) : s; }
   function uid() { return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -45,7 +46,8 @@
 
   // ---- data ----
   function dataKey(id) { return 'u:' + id + ':money'; }
-  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0, last: 0 }; if (!d.fuel || typeof d.fuel !== 'object') d.fuel = { price: 23, kml: '', oil: 1, dep: 1, margin: 50, km: '' };
+  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0, last: 0 }; if (!d.fuel || typeof d.fuel !== 'object') d.fuel = { price: 23, kml: '', oilPrice: 1500, oilKm: 4000, dep: 1, margin: 50, km: '' };
+    else { if (d.fuel.oilPrice === undefined) d.fuel.oilPrice = 1500; if (d.fuel.oilKm === undefined) d.fuel.oilKm = 4000; }
     if (!d.nset || typeof d.nset !== 'object') d.nset = { wirdOn: true, wirdTime: '09:00', sabahOn: true, sabahTime: '06:30', masaOn: true, masaTime: '17:30', dayOn: false, dayEvery: 3, dayFrom: 9, dayTo: 24 };
     if (d.nset.dayTo === 21 && !d.nset.dayTo24) { d.nset.dayTo = 24; d.nset.dayTo24 = 1; } return d; }
   function setData(d) { write(dataKey(state.user.id), d); if (typeof syncPush === 'function') syncPush(); }
@@ -1114,40 +1116,46 @@
   }
   function fuelCalc() {
     var f = getData().fuel || {};
-    var price = num(f.price), kml = num(f.kml), oil = num(f.oil), dep = num(f.dep), mg = num(f.margin), km = num(f.km);
+    var price = num(f.price), kml = num(f.kml), dep = num(f.dep), mg = num(f.margin), km = num(f.km);
+    var oilPrice = num(f.oilPrice), oilKm = num(f.oilKm);
     var perL = kml > 0 ? price / kml : 0;
+    var oil = oilKm > 0 ? oilPrice / oilKm : 0;
     var cost = perL + oil + dep;
     var sell = cost * (1 + mg / 100);
-    return { price: price, kml: kml, oil: oil, dep: dep, mg: mg, km: km, perL: perL, cost: cost, sell: sell, trip: sell * km, ok: price > 0 && kml > 0 };
+    return { price: price, kml: kml, oilPrice: oilPrice, oilKm: oilKm, oil: oil, dep: dep, mg: mg, km: km, perL: perL, cost: cost, sell: sell, trip: sell * km, ok: price > 0 && kml > 0 };
   }
   function fuelResHtml() {
     var c = fuelCalc();
-    if (!c.ok) return '<p class="fine" style="margin:10px 0 0">اكتب سعر اللتر وكام كيلو العربية بتعمل في اللتر، والحساب هيظهر هنا على طول.</p>';
-    return '<div class="frow"><span>البنزين للكيلو</span><b>' + money(c.perL) + ' ج.م</b></div>' +
-      '<div class="frow"><span>الزيت + الهلاك للكيلو</span><b>' + money(c.oil + c.dep) + ' ج.م</b></div>' +
+    if (!c.ok) return '<p class="fine" style="margin:8px 0 0">لسه محتاج تضبط سعر اللتر وكام كيلو العربية بتمشي في اللتر — دوس علامة الضبط فوق.</p>';
+    var big = c.km > 0 ? money(c.trip) : money(c.sell);
+    var cap = c.km > 0 ? (nfmt(c.km) + ' كم × ' + money(c.sell) + ' ج.م للكيلو') : 'سعر الكيلو';
+    return '<div class="fare"><span>' + cap + '</span><b>' + big + '</b><small>ج.م</small></div>' +
+      '<div class="frow"><span>البنزين للكيلو</span><b>' + money(c.perL) + ' ج.م</b></div>' +
+      '<div class="frow"><span>الزيت للكيلو</span><b>' + money(c.oil) + ' ج.م</b></div>' +
+      '<div class="frow"><span>الهلاك للكيلو</span><b>' + money(c.dep) + ' ج.م</b></div>' +
       '<div class="frow"><span>تكلفة الكيلو</span><b>' + money(c.cost) + ' ج.م</b></div>' +
-      '<div class="frow big"><span>سعر الكيلو بعد الهامش</span><b>' + money(c.sell) + ' ج.م</b></div>' +
-      (c.km > 0 ? '<div class="frow big"><span>مشوار ' + money(c.km) + ' كم</span><b>' + money(c.trip) + ' ج.م</b></div>' : '');
+      '<div class="frow big"><span>سعر الكيلو بعد الهامش</span><b>' + money(c.sell) + ' ج.م</b></div>';
   }
   function fuelView() { return fuelCard(); }
   function fuelCard() {
     var f = getData().fuel || {};
-    return '<div class="card"><h2>حساب البنزين</h2>' +
-      '<p class="fine" style="margin:0 0 6px;text-align:center">اكتب سعر اللتر وكام كيلو العربية بتعمل في اللتر، والتطبيق يحسبلك تكلفة الكيلو وسعر الكيلو.</p>' +
-      '<div class="fpair">' +
-        field('سعر اللتر (ج.م)', 'fprice', f.price, '23', 'tel', 'numeric') +
-        field('كام كيلو في اللتر', 'fkml', f.kml, 'مثال: 12', 'tel', 'numeric') +
-      '</div>' +
+    var open = state.fuelOpen === undefined ? !(num(f.kml) > 0) : !!state.fuelOpen;
+    var gearIco = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>';
+    var head = '<div class="fhead"><h2>حساب البنزين</h2><button class="gear' + (open ? ' on' : '') + '" id="fuel-gear" type="button" data-fopen="' + (open ? '1' : '0') + '" aria-label="ضبط حساب البنزين" aria-expanded="' + (open ? 'true' : 'false') + '">' + gearIco + '</button></div>';
+    var settings = open ? '<div class="fset"><p class="ttl" style="margin:2px 0 6px">الضبط</p>' +
+        field('سعر البنزين للتر (ج.م)', 'fprice', f.price, '23', 'tel', 'numeric') +
+        field('العربية بتمشي كام كيلو في اللتر', 'fkml', f.kml, 'مثال: 12', 'tel', 'numeric') +
+        field('غيار الزيت بكام (ج.م)', 'foilprice', f.oilPrice, '1500', 'tel', 'numeric') +
+        field('الغيار بيمشي كام كيلو', 'foilkm', f.oilKm, '4000', 'tel', 'numeric') +
+        '<div class="fpair">' +
+          field('هلاك للكيلو (ج.م)', 'fdep', f.dep, '1', 'tel', 'numeric') +
+          field('هامش الربح %', 'fmargin', f.margin, '50', 'tel', 'numeric') +
+        '</div>' +
+        '<p class="fine" style="margin:2px 0 0">تكلفة الزيت للكيلو بتتحسب لوحدها: سعر الغيار ÷ الكيلومترات. الضبط ده بيتحفظ على حسابك ومش بيظهر بره.</p></div>' : '';
+    return '<div class="card">' + head + settings +
+      field('مشيت كام كيلو؟', 'fkm', f.km, 'مثال: 15', 'tel', 'numeric') +
       '<div id="fuelres">' + fuelResHtml() + '</div>' +
-      '<div class="fpair">' +
-        field('زيت للكيلو (ج.م)', 'foil', f.oil, '1', 'tel', 'numeric') +
-        field('هلاك للكيلو (ج.م)', 'fdep', f.dep, '1', 'tel', 'numeric') +
-      '</div>' +
-      '<div class="fpair">' +
-        field('هامش الربح %', 'fmargin', f.margin, '50', 'tel', 'numeric') +
-        field('مسافة المشوار (كم)', 'fkm', f.km, 'اختياري', 'tel', 'numeric') +
-      '</div>' +
-      '<p class="fine" style="margin:8px 0 0">القيم بتتحفظ على حسابك وبترجع زي ما هي.</p></div>';
+      '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط اللي جوّه علامة الضبط فوق.</p></div>';
   }
   function wirdCard() {
     var w = getData().wird || { pos: 1, pages: 1, done: 0, day: '' };
@@ -1972,7 +1980,12 @@
       state.tab = 'qur'; state.qview = 'read'; state.qpage = lastPage(); rememberPage(state.qpage); render();
     };
     var fsave = null;
-    [['fprice', 'price'], ['fkml', 'kml'], ['foil', 'oil'], ['fdep', 'dep'], ['fmargin', 'margin'], ['fkm', 'km']].forEach(function (p) {
+    var gearEl = document.getElementById('fuel-gear');
+    if (gearEl) gearEl.onclick = function () {
+      state.fuelOpen = gearEl.getAttribute('data-fopen') !== '1';
+      render();
+    };
+    [['fprice', 'price'], ['fkml', 'kml'], ['foilprice', 'oilPrice'], ['foilkm', 'oilKm'], ['fdep', 'dep'], ['fmargin', 'margin'], ['fkm', 'km']].forEach(function (p) {
       var fe = document.getElementById('f-' + p[0]);
       if (!fe) return;
       fe.oninput = function () {
