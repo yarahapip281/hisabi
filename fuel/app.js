@@ -1342,9 +1342,7 @@
     // ٧) تذييل
     x.textAlign = 'center'; x.fillStyle = 'rgba(217,180,74,0.9)';
     x.font = '600 34px "Noto Kufi Arabic","Noto Naskh Arabic",system-ui,sans-serif';
-    x.fillText('الأسعار ابتدائية', W / 2, H - 104);
-    x.font = '600 30px "Noto Kufi Arabic","Noto Naskh Arabic",system-ui,sans-serif';
-    x.fillText('المحاسبة بالكيلومتر', W / 2, H - 62);
+    x.fillText('الأسعار ابتدائية', W / 2, H - 72);
     return cv;
   }
   function makeQuoteImage() {
