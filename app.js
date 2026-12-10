@@ -47,8 +47,10 @@
 
   // ---- data ----
   function dataKey(id) { return 'u:' + id + ':money'; }
-  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0, last: 0 }; if (!d.fuel || typeof d.fuel !== 'object') d.fuel = { price: 23, kml: '', oilPrice: 1500, oilKm: 4000, tyrePrice: 0, tyreKm: 0, maintPrice: 1000, maintKm: 1000, cleanPrice: 0, cleanKm: 0, km: '' };
+  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0, last: 0 }; if (!d.fuel || typeof d.fuel !== 'object') d.fuel = { price: 23, mode: 'kml', kml: '', l100: '', oilPrice: 1500, oilKm: 4000, tyrePrice: 0, tyreKm: 0, maintPrice: 1000, maintKm: 1000, cleanPrice: 0, cleanKm: 0, km: '' };
     else {
+      if (d.fuel.mode === undefined) d.fuel.mode = 'kml';
+      if (d.fuel.l100 === undefined) d.fuel.l100 = '';
       if (d.fuel.oilPrice === undefined) d.fuel.oilPrice = 1500;
       if (d.fuel.oilKm === undefined) d.fuel.oilKm = 4000;
       if (d.fuel.tyrePrice === undefined) d.fuel.tyrePrice = 0;
@@ -1126,23 +1128,27 @@
   }
   function fuelCalc() {
     var f = state.fuelDraft || getData().fuel || {};
-    var price = num(f.price), kml = num(f.kml), km = num(f.km);
+    var mode = f.mode === 'l100' ? 'l100' : 'kml';
+    var price = num(f.price), kml = num(f.kml), l100 = num(f.l100), km = num(f.km);
     var oilPrice = num(f.oilPrice), oilKm = num(f.oilKm);
     var tyrePrice = num(f.tyrePrice), tyreKm = num(f.tyreKm);
     var maintPrice = num(f.maintPrice), maintKm = num(f.maintKm);
     var cleanPrice = num(f.cleanPrice), cleanKm = num(f.cleanKm);
-    var perL = kml > 0 ? price / kml : 0;
+    var hasFuel = mode === 'l100' ? l100 > 0 : kml > 0;
+    var perL = hasFuel ? (mode === 'l100' ? price * l100 / 100 : price / kml) : 0;
+    var liters = (hasFuel && km > 0) ? (mode === 'l100' ? km * l100 / 100 : km / kml) : 0;
+    var fuelTrip = r2(liters * price);
     var oil = oilKm > 0 ? oilPrice / oilKm : 0;
     var tyre = tyreKm > 0 ? tyrePrice / tyreKm : 0;
     var maint = maintKm > 0 ? maintPrice / maintKm : 0;
     var clean = cleanKm > 0 ? cleanPrice / cleanKm : 0;
     var cost = perL + oil + tyre + maint + clean;
     var trip = r2(cost * km);
-    return { price: price, kml: kml, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, clean: clean, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && kml > 0 };
+    return { price: price, mode: mode, kml: kml, l100: l100, hasFuel: hasFuel, liters: liters, fuelTrip: fuelTrip, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, clean: clean, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && hasFuel };
   }
   function fuelResHtml() {
     var c = fuelCalc();
-    if (!c.ok) return '<p class="fine" style="margin:8px 0 0">لسه محتاج تضبط سعر اللتر وكام كيلو العربية بتمشي في اللتر — دوس علامة الضبط فوق.</p>';
+    if (!c.ok) return '<p class="fine" style="margin:8px 0 0">' + (c.mode === 'l100' ? 'لسه محتاج تضبط سعر اللتر واستهلاك كل ١٠٠ كم — دوس علامة الضبط فوق.' : 'لسه محتاج تضبط سعر اللتر وكام كيلو العربية بتمشي في اللتر — دوس علامة الضبط فوق.') + '</p>';
     var hasKm = c.km > 0;
     var big = hasKm ? money(c.trip) : money(c.cost);
     var cap = hasKm ? ('تكلفة مشوار ' + nfmt(c.km) + ' كم') : 'تكلفة الكيلو';
@@ -1153,18 +1159,30 @@
       '<div class="frow"><span>صيانة العربية للكيلو</span><b>' + money(c.maint) + ' ج.م</b></div>' +
       '<div class="frow"><span>نظافة العربية للكيلو</span><b>' + money(c.clean) + ' ج.م</b></div>' +
       '<div class="frow"><span>تكلفة الكيلو</span><b>' + money(c.cost) + ' ج.م</b></div>' +
+      (hasKm ? '<div class="frow"><span>بنزين المشوار (' + nfmt(c.km) + ' كم)</span><b>' + nfmt(c.liters) + ' لتر</b></div>' : '') +
+      (hasKm ? '<div class="frow"><span>تكلفة بنزين المشوار</span><b>' + money(c.fuelTrip) + ' ج.م</b></div>' : '') +
       (hasKm ? '<div class="frow"><span>تكلفة المشوار (' + nfmt(c.km) + ' كم)</span><b>' + money(c.trip) + ' ج.م</b></div>' : '');
   }
   function fuelView() { return fuelCard(); }
   function fuelCard() {
     var saved = getData().fuel || {};
-    var open = state.fuelOpen === undefined ? !(num(saved.kml) > 0) : !!state.fuelOpen;
+    var sMode = saved.mode === 'l100' ? 'l100' : 'kml';
+    var configured = sMode === 'l100' ? num(saved.l100) > 0 : num(saved.kml) > 0;
+    var open = state.fuelOpen === undefined ? !configured : !!state.fuelOpen;
     var f = (open && state.fuelDraft) ? state.fuelDraft : saved;
+    var fmode = f.mode === 'l100' ? 'l100' : 'kml';
     var gearIco = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>';
     var head = '<div class="fhead"><h2>حساب البنزين</h2><button class="gear' + (open ? ' on' : '') + '" id="fuel-gear" type="button" data-fopen="' + (open ? '1' : '0') + '" aria-label="ضبط حساب البنزين" aria-expanded="' + (open ? 'true' : 'false') + '">' + gearIco + '</button></div>';
     var settings = open ? '<div class="fset"><p class="ttl" style="margin:2px 0 6px">الضبط</p>' +
         field('سعر البنزين للتر (ج.م)', 'fprice', f.price, '23', 'tel', 'numeric') +
-        field('العربية بتمشي كام كيلو في اللتر', 'fkml', f.kml, 'مثال: 12', 'tel', 'numeric') +
+        '<p class="sh">الاستهلاك بيتحسب إزاي؟</p>' +
+        '<div class="seg2">' +
+          '<button type="button" class="tab' + (fmode === 'kml' ? ' on' : '') + '" data-fmode="kml">اللتر بيمشي كام كيلو</button>' +
+          '<button type="button" class="tab' + (fmode === 'l100' ? ' on' : '') + '" data-fmode="l100">استهلاك كل ١٠٠ كم</button>' +
+        '</div>' +
+        (fmode === 'l100'
+          ? field('استهلاك كل ١٠٠ كم (لتر)', 'fl100', f.l100, 'مثال: 8', 'tel', 'numeric')
+          : field('اللتر بيمشي كام كيلو', 'fkml', f.kml, 'مثال: 12', 'tel', 'numeric')) +
         '<p class="sh">غيار الزيت</p>' +
         '<div class="fpair">' +
           field('الغيار بكام (ج.م)', 'foilprice', f.oilPrice, '1500', 'tel', 'numeric') +
@@ -2025,11 +2043,27 @@
       else { state.fuelDraft = JSON.parse(JSON.stringify(getData().fuel || {})); state.fuelOpen = true; }
       render();
     };
+    document.querySelectorAll('[data-fmode]').forEach(function (mb) {
+      mb.onclick = function () {
+        var m = mb.getAttribute('data-fmode');
+        var d = getData();
+        if (!state.fuelDraft) state.fuelDraft = JSON.parse(JSON.stringify(d.fuel || {}));
+        var dr = state.fuelDraft;
+        if (m === 'l100') {
+          if (!(num(dr.l100) > 0) && num(dr.kml) > 0) dr.l100 = String(Math.round((100 / num(dr.kml)) * 10) / 10);
+        } else {
+          if (!(num(dr.kml) > 0) && num(dr.l100) > 0) dr.kml = String(Math.round((100 / num(dr.l100)) * 10) / 10);
+        }
+        dr.mode = m;
+        state.fuelSaved = false;
+        render();
+      };
+    });
     var saveEl = document.getElementById('fuel-save');
     if (saveEl) saveEl.onclick = function () {
       var d = getData();
       var merged = {};
-      [['price', 23], ['kml', ''], ['oilPrice', 1500], ['oilKm', 4000], ['tyrePrice', 0], ['tyreKm', 0], ['maintPrice', 1000], ['maintKm', 1000], ['cleanPrice', 0], ['cleanKm', 0], ['km', '']].forEach(function (k) {
+      [['price', 23], ['mode', 'kml'], ['kml', ''], ['l100', ''], ['oilPrice', 1500], ['oilKm', 4000], ['tyrePrice', 0], ['tyreKm', 0], ['maintPrice', 1000], ['maintKm', 1000], ['cleanPrice', 0], ['cleanKm', 0], ['km', '']].forEach(function (k) {
         merged[k[0]] = (state.fuelDraft && state.fuelDraft[k[0]] !== undefined) ? state.fuelDraft[k[0]] : ((d.fuel && d.fuel[k[0]] !== undefined) ? d.fuel[k[0]] : k[1]);
       });
       d.fuel = merged;
@@ -2040,7 +2074,7 @@
       state.fuelSaved = true;
       render();
     };
-    [['fprice', 'price'], ['fkml', 'kml'], ['foilprice', 'oilPrice'], ['foilkm', 'oilKm'], ['ftyreprice', 'tyrePrice'], ['ftyrekm', 'tyreKm'], ['fcleanprice', 'cleanPrice'], ['fcleankm', 'cleanKm'], ['fmaintprice', 'maintPrice'], ['fmaintkm', 'maintKm'], ['fkm', 'km']].forEach(function (p) {
+    [['fprice', 'price'], ['fkml', 'kml'], ['fl100', 'l100'], ['foilprice', 'oilPrice'], ['foilkm', 'oilKm'], ['ftyreprice', 'tyrePrice'], ['ftyrekm', 'tyreKm'], ['fcleanprice', 'cleanPrice'], ['fcleankm', 'cleanKm'], ['fmaintprice', 'maintPrice'], ['fmaintkm', 'maintKm'], ['fkm', 'km']].forEach(function (p) {
       var fe = document.getElementById('f-' + p[0]);
       if (!fe) return;
       fe.oninput = function () {
