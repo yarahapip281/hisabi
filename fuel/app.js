@@ -1465,21 +1465,28 @@
     var d = getData();
     if (!Array.isArray(d.trips)) d.trips = [];
     var now = Date.now(), cost = tripCost(km);
+    var cm = fuelMath(getData().fuel || {}, num(km));
+    var det = {
+      km: r2(km), perKm: r2(cm.perKm), price: cm.price, kml: cm.kml,
+      fuel: r2(cm.fuelTrip), oil: r2(cm.oil * num(km)), tyre: r2(cm.tyre * num(km)),
+      maint: r2(cm.maint * num(km)), wash: cm.wash, washKm: cm.washKm, washOn: cm.washOn,
+      xAdd: cm.xAdd, band: cm.band, total: cm.hasRate ? r2(cm.total) : r2(cost)
+    };
     var same = null;
     d.trips.forEach(function (t) { if (String(t.odo1) === String(a) && String(t.odo2) === String(b)) same = t; });
     var last = d.trips[0];
     if (same) {
-      same.km = r2(km); same.cost = cost; same.upd = now;
+      same.km = r2(km); same.cost = cost; same.det = det; same.upd = now;
       if (state.odo1Img) same.img1 = state.odo1Img;
       if (state.odo2Img) same.img2 = state.odo2Img;
     } else if (last && (now - num(last.ts || 0) < 90 * 1000)) {
       // تصحيح كتابة في نفس المشوار — بنعدّل البند بدل ما نكرّره
-      last.odo1 = String(a); last.odo2 = String(b); last.km = r2(km); last.cost = cost;
+      last.odo1 = String(a); last.odo2 = String(b); last.km = r2(km); last.cost = cost; last.det = det;
       last.upd = now;
       if (state.odo1Img) last.img1 = state.odo1Img;
       if (state.odo2Img) last.img2 = state.odo2Img;
     } else {
-      d.trips.unshift({ id: uid(), odo1: String(a), odo2: String(b), km: r2(km), cost: cost, ts: now, upd: now, img1: state.odo1Img || '', img2: state.odo2Img || '' });
+      d.trips.unshift({ id: uid(), odo1: String(a), odo2: String(b), km: r2(km), cost: cost, det: det, ts: now, upd: now, img1: state.odo1Img || '', img2: state.odo2Img || '' });
       // الصور اتحفظت مع البند في السجل — بنفضّيها من الشاشة عشان مشوار جديد يبدأ نضيف
       if (state.odo1Img || state.odo2Img) {
         state.odo1Img = ''; state.odo2Img = '';
@@ -1510,6 +1517,20 @@
     d.tripsUpd = Date.now();
     setData(d);
   }
+  function tripDetHtml(t) {
+    var d = t.det;
+    if (!d) return '<div class="trow"><span>التفصيل مش متسجل في المشوار القديم ده — اتعمل قبل ما نضيف التفصيل.</span></div>';
+    var row = function (lbl, val) { return '<div class="trow tdet"><span>' + lbl + '</span><b>' + val + '</b></div>'; };
+    var h = row('المسافة', nfmt(d.km) + ' كم');
+    if (d.perKm > 0) h += row('سعر الكيلو', money(d.perKm) + ' ج.م');
+    if (d.fuel > 0) h += row('بنزين المشوار', money(d.fuel) + ' ج.م');
+    if (d.oil > 0) h += row('الزيت', money(d.oil) + ' ج.م');
+    if (d.tyre > 0) h += row('الكاوتش', money(d.tyre) + ' ج.م');
+    if (d.maint > 0) h += row('صيانة العربية', money(d.maint) + ' ج.م');
+    if (d.wash > 0) h += row('نظافة العربية (بعد ' + nfmt(d.washKm) + ' كم)', '+' + money(d.wash) + ' ج.م');
+    if (d.xAdd > 0) h += row('زيادة التسعيرة (' + (d.band === 'over' ? 'فوق 200 كم' : 'أقل من 200 كم') + ')', '+' + money(d.xAdd) + ' ج.م');
+    return h;
+  }
   function tripsHtml() {
     var list = (getData().trips || []).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
     if (!list.length) return '<p class="fine" style="margin:8px 0 0">لسه مفيش مشاوير مسجلة — أول ما تكتب عداد البداية وعداد النهاية، المشوار بيتسجل هنا لوحده.</p>';
@@ -1518,7 +1539,8 @@
       return '<div class="titem">' +
         '<div class="ttop"><b>' + nfmt(t.km) + ' كم</b><span class="tdate">' + esc(dtLabel(t.ts)) + '</span></div>' +
         '<div class="trow"><span>عداد البداية: <b>' + esc(String(t.odo1 || '')) + '</b></span><span>عداد النهاية: <b>' + esc(String(t.odo2 || '')) + '</b></span></div>' +
-        '<div class="trow tcost"><b>' + money(t.cost) + ' ج.م</b>' +
+        tripDetHtml(t) +
+        '<div class="trow tcost"><b>' + money(t.det && t.det.total ? t.det.total : t.cost) + ' ج.م</b>' +
           (conf ? '<button class="tiny rowdel" data-tdel-confirm="' + esc(t.id) + '">تأكيد الحذف</button>'
                 : '<button class="tiny" data-tdel="' + esc(t.id) + '" aria-label="حذف">🗑️</button>') + '</div>' +
         ((t.img1 || t.img2) ? '<div class="tshots">' +
@@ -1603,9 +1625,7 @@
       if (!c.hasRate) return '<p class="fine" style="margin:8px 0 0">اضبط <b>سعر الكيلو</b> من «ضبط» عشان يظهر الحساب.</p>';
       return '<p class="fine" style="margin:8px 0 0">اكتب «مشيت كام كيلو» فوق، ويظهر لك الحساب هنا.</p>';
     }
-    return '<div class="fare"><span>الفلوس كلها (' + nfmt(c.km) + ' كم × ' + money(c.perKm) + ')</span><b>' + money(c.total) + '</b><small>ج.م</small></div>' +
-      (c.xAdd > 0 ? '<div class="frow addrow"><span>زيادة (' + (c.band === 'over' ? 'فوق 200 كم' : 'أقل من 200 كم') + ')</span><b>+' + money(c.xAdd) + ' ج.م</b></div>' : '') +
-      (c.wash > 0 ? '<div class="frow addrow"><span>غسيل (بعد ' + nfmt(c.washKm) + ' كم)</span><b>+' + money(c.wash) + ' ج.م</b></div>' : '');
+    return '<div class="fare"><span>الفلوس كلها (' + nfmt(c.km) + ' كم × ' + money(c.perKm) + ')</span><b>' + money(c.total) + '</b><small>ج.م</small></div>';
   }
   function fuelView() {
     if (state.fuelPage === 'set') return fuelSetPage();
