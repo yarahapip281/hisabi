@@ -1634,14 +1634,22 @@
   function fuelResHtml() {
     var c = fuelCalc();
     var hasKm = c.km > 0;
-    if (hasKm && !c.hasRate) {
-      return '<p class="fine" style="margin:8px 0 0">اضبط <b>سعر الكيلو</b> من «ضبط» عشان يظهر الحساب.</p>';
-    }
-    if (!hasKm) {
-      if (!c.hasRate) return '<p class="fine" style="margin:8px 0 0">اضبط <b>سعر الكيلو</b> من «ضبط» عشان يظهر الحساب.</p>';
-      return '<p class="fine" style="margin:8px 0 0">اكتب «مشيت كام كيلو» فوق، ويظهر لك الحساب هنا.</p>';
-    }
-    return '<div class="fare"><span>الفلوس كلها (' + nfmt(c.km) + ' كم × ' + money(c.perKm) + ')</span><b>' + money(c.total) + '</b><small>ج.م</small></div>';
+    if (!hasKm) return '<p class="fine" style="margin:8px 0 0">اكتب «مشيت كام كيلو» فوق، ويظهر لك حساب الرحلة كامل هنا.</p>';
+    var row = function (lbl, val, add) {
+      return '<div class="frow' + (add ? ' addrow' : '') + '"><span>' + lbl + '</span><b>' + val + '</b></div>';
+    };
+    var rows = row('المسافة', nfmt(c.km) + ' كم');
+    if (c.hasRate) rows += row('سعر الكيلو', money(c.perKm) + ' ج.م');
+    if (c.oil > 0) rows += row('الزيت', money(r2(c.oil * c.km)) + ' ج.م');
+    if (c.tyre > 0) rows += row('الكاوتش', money(r2(c.tyre * c.km)) + ' ج.م');
+    if (c.maint > 0) rows += row('صيانة العربية', money(r2(c.maint * c.km)) + ' ج.م');
+    if (c.wash > 0) rows += row('نظافة العربية (بعد ' + nfmt(c.washKm) + ' كم)', '+' + money(c.wash) + ' ج.م', true);
+    if (c.xAdd > 0) rows += row('زيادة التسعيرة (' + (c.band === 'over' ? 'فوق 200 كم' : 'أقل من 200 كم') + ')', '+' + money(c.xAdd) + ' ج.م', true);
+    var head = c.hasRate
+      ? '<div class="fare"><span>الفلوس كلها (' + nfmt(c.km) + ' كم × ' + money(c.perKm) + ')</span><b>' + money(c.total) + '</b><small>ج.م</small></div>'
+      : '<p class="fine" style="margin:8px 0 0">اضبط <b>سعر الكيلو</b> من «ضبط» عشان يظهر الإجمالي.</p>';
+    var tot = c.hasRate ? row('الإجمالي (' + nfmt(c.km) + ' كم)', money(c.total) + ' ج.م', true) : '';
+    return head + rows + tot;
   }
   function fuelView() {
     if (state.fuelPage === 'set') return fuelSetPage();
