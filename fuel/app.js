@@ -1432,7 +1432,7 @@
         cv.width = Math.max(1, Math.round(im.width * sc)); cv.height = Math.max(1, Math.round(im.height * sc));
         try { cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); } catch (e) {}
         var url = '';
-        try { url = cv.toDataURL('image/jpeg', 0.72); } catch (e) { url = String(fr.result || ''); }
+        try { url = cv.toDataURL('image/jpeg', 0.62); } catch (e) { url = String(fr.result || ''); }
         if (!url) { state.qErr = 'مش قادر أقرا الصورة دي — جرّب صورة تانية.'; render(); return; }
         var d = getData(); d.quoteBg = url; d.quoteBgUpd = Date.now(); setData(d);
         state.qErr = ''; state.qNote = 'الخلفية اتغيرت — دوس «إصدار صورة» تاني عشان تشوفها.';
@@ -1458,8 +1458,8 @@
   }
   function pruneTripPhotos(d) {
     var withPhotos = d.trips.filter(function (t) { return t.img1 || t.img2; });
-    if (withPhotos.length <= 8) return;
-    withPhotos.slice(8).forEach(function (t) { delete t.img1; delete t.img2; });
+    if (withPhotos.length <= 40) return;
+    withPhotos.slice(40).forEach(function (t) { delete t.img1; delete t.img2; });
   }
   function logTrip(a, b, km) {
     var d = getData();
@@ -1592,7 +1592,7 @@
     fr.onload = function () {
       var im = new Image();
       im.onload = function () {
-        var sc = Math.min(1, 520 / im.width);
+        var sc = Math.min(1, 480 / im.width);
         var cv = document.createElement('canvas');
         cv.width = Math.max(1, Math.round(im.width * sc));
         cv.height = Math.max(1, Math.round(im.height * sc));
