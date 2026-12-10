@@ -1714,17 +1714,17 @@
         field('الطقم بكام (ج.م)', 'ftyreprice', f.tyrePrice, '0', 'tel', 'numeric') +
         field('بيعمل كام كيلو', 'ftyrekm', f.tyreKm, '0', 'tel', 'numeric') +
       '</div>' +
-      '<p class="sh">نظافة العربية (غسلة بعد عدد كيلو)</p>' +
+      '<p class="sh">نظافة العربية</p>' +
       '<div class="fpair">' +
-        field('الغسلة بكام (ج.م)', 'fcleanprice', f.cleanPrice, 'مثال: 100', 'tel', 'numeric') +
-        field('تتحسب بعد كام كيلو', 'fcleankm', f.cleanKm, 'مثال: 300', 'tel', 'numeric') +
+        field('الغسيل بكام (ج.م)', 'fcleanprice', f.cleanPrice, 'مثال: 100', 'tel', 'numeric') +
+        field('بيعدي كام كيلو', 'fcleankm', f.cleanKm, 'مثال: 300', 'tel', 'numeric') +
       '</div>' +
       '<p class="sh">صيانة العربية</p>' +
       '<div class="fpair">' +
         field('الصيانة بكام (ج.م)', 'fmaintprice', f.maintPrice, '1000', 'tel', 'numeric') +
         field('كل كام كيلو', 'fmaintkm', f.maintKm, '1000', 'tel', 'numeric') +
       '</div>' +
-      '<p class="fine" style="margin:6px 0 0">الزيت والكاوتش والصيانة بيتحسبوا للكيلو: سعرهم ÷ الكيلومترات بتاعتهم. الغسلة بتتضاف مرة واحدة بس في «الفلوس كلها» لما «مشيت كام كيلو» تعدّي الرقم اللي تكتبه هنا — قبل كده مش بتتحسب.</p>' +
+      '<p class="fine" style="margin:6px 0 0">الزيت والكاوتش والصيانة بيتحسبوا للكيلو: سعرهم ÷ الكيلومترات بتاعتهم. الغسيل بيتضاف مرة واحدة بس في «الفلوس كلها» لما «مشيت كام كيلو» تعدّي الرقم اللي بتكتبه في «بيعدي كام كيلو» — قبل كده مش بيتحسب.</p>' +
       '<p class="fine" style="margin:4px 0 0">التعديلات متتحفظش غير لما تدوس «حفظ».</p>' +
       '<button class="btn" id="fuel-save" type="button">حفظ</button>' +
       '<div id="fcostsum" style="margin-top:10px">' + fuelSetSummary() + '</div></div>';
