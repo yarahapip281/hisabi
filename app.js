@@ -329,6 +329,12 @@
     out.items.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
     out.quotes.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
     // الإعدادات (إشعارات/وِرد) بتتزامن كمان — الأحدث تعديل هو اللي يكسب
+    // خلفية صورة القائمة — الأحدث تعديل هو اللي يكسب
+    var ba = num(a && a.quoteBgUpd || 0), bb = num(b && b.quoteBgUpd || 0);
+    if (ba || bb) {
+      var src = bb > ba ? b : a;
+      if (src && src.quoteBg) { out.quoteBg = src.quoteBg; out.quoteBgUpd = num(src.quoteBgUpd || 0); }
+    }
     ['nset', 'wird', 'fuel'].forEach(function (k) {
       var ka = num(a && a[k + 'Upd'] || 0), kb = num(b && b[k + 'Upd'] || 0);
       var pick = kb > ka ? (b[k] || a[k]) : (a[k] || b[k]);
@@ -1214,43 +1220,64 @@
     x.beginPath(); x.arc(cx + 20, cy + 12, 7, 0, 6.2832); x.fill(); x.stroke();
     x.restore();
   }
-  function drawQuoteImage() {
+  var QUOTE_BG = 'quote-bg.jpg';   // الخلفية الافتراضية — بدّلها من الملف ده أو من زرار «تغيير خلفية الصورة»
+  function quoteBgSrc() { return String(getData().quoteBg || QUOTE_BG); }
+  function loadQuoteBg(cb) {
+    var img = new Image(), fin = false;
+    var done = function (ok) { if (fin) return; fin = true; cb(ok ? img : null); };
+    img.onload = function () { done(true); };
+    img.onerror = function () { done(false); };
+    try { img.src = quoteBgSrc(); } catch (e) { done(false); }
+    setTimeout(function () { done(false); }, 5000);
+  }
+  function drawQuoteImage(bg) {
     var rows = (getData().quotes || []).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
-    var W = 1080, rowH = 118, gap = 26, headH = 360, footH = 150;
+    var W = 1080, rowH = 118, gap = 26, headH = 300, footH = 150;
     var H = Math.max(900, headH + rows.length * (rowH + gap) + footH);
     var cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     var x = cv.getContext('2d');
+    // ١) أرضية كحلي (تظهر لو مفيش صورة خلفية)
     var g = x.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#1d2d4d'); g.addColorStop(1, '#0b1424');
     x.fillStyle = g; x.fillRect(0, 0, W, H);
-    // إطار دهبي مزدوج
+    // ٢) صورة الخلفية مقصوصة على قد الكادر
+    if (bg && bg.width && bg.height) {
+      var sc = Math.max(W / bg.width, H / bg.height) * 1.06;
+      var dw = bg.width * sc, dh = bg.height * sc;
+      try {
+        x.filter = 'blur(5px)';
+        x.drawImage(bg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        x.filter = 'none';
+      } catch (e) { try { x.drawImage(bg, (W - dw) / 2, (H - dh) / 2, dw, dh); } catch (e2) {} }
+    }
+    // ٣) طبقة غامقة فوق الصورة عشان النصوص تتقرا
+    var ov = x.createLinearGradient(0, 0, 0, H);
+    ov.addColorStop(0, 'rgba(6,11,22,0.86)');
+    ov.addColorStop(0.45, 'rgba(6,11,22,0.72)');
+    ov.addColorStop(1, 'rgba(4,8,16,0.90)');
+    x.fillStyle = ov; x.fillRect(0, 0, W, H);
+    // ٤) إطار دهبي مزدوج
     rrPath(x, 26, 26, W - 52, H - 52, 30); x.strokeStyle = '#c9a227'; x.lineWidth = 8; x.stroke();
     rrPath(x, 48, 48, W - 96, H - 96, 20); x.strokeStyle = 'rgba(201,162,39,0.5)'; x.lineWidth = 2; x.stroke();
-    // خطوط خفيفة في الخلفية
-    x.strokeStyle = 'rgba(120,150,200,0.10)'; x.lineWidth = 2;
-    for (var i = 0; i < 7; i++) {
-      x.beginPath(); x.moveTo(0, 120 + i * 190); x.lineTo(W, 40 + i * 190); x.stroke();
-    }
+    // ٥) العنوان
     x.textAlign = 'center'; x.direction = 'rtl';
+    x.shadowColor = 'rgba(0,0,0,0.55)'; x.shadowBlur = 18; x.shadowOffsetY = 4;
     x.fillStyle = '#d9b44a';
-    x.font = '700 76px "Noto Kufi Arabic","Noto Naskh Arabic",system-ui,sans-serif';
-    x.fillText('قائمة أسعار', W / 2, 165);
-    x.fillStyle = '#ffffff';
-    x.font = '800 104px "Noto Kufi Arabic","Noto Naskh Arabic",system-ui,sans-serif';
-    x.fillText('المشاوير', W / 2, 285);
+    x.font = '800 88px "Noto Kufi Arabic","Noto Naskh Arabic",system-ui,sans-serif';
+    x.fillText('قائمة الأسعار', W / 2, 160);
+    x.shadowColor = 'transparent'; x.shadowBlur = 0; x.shadowOffsetY = 0;
     // فاصل + عربية
     x.strokeStyle = '#c9a227'; x.lineWidth = 3;
-    x.beginPath(); x.moveTo(W / 2 - 210, 330); x.lineTo(W / 2 - 60, 330); x.stroke();
-    x.beginPath(); x.moveTo(W / 2 + 60, 330); x.lineTo(W / 2 + 210, 330); x.stroke();
-    drawCar(x, W / 2, 330);
-    // البنود
+    x.beginPath(); x.moveTo(W / 2 - 210, 228); x.lineTo(W / 2 - 60, 228); x.stroke();
+    x.beginPath(); x.moveTo(W / 2 + 60, 228); x.lineTo(W / 2 + 210, 228); x.stroke();
+    drawCar(x, W / 2, 228);
+    // ٦) البنود
     var y = headH;
     rows.forEach(function (t) {
       rrPath(x, 70, y, W - 140, rowH, 22);
-      x.fillStyle = 'rgba(255,255,255,0.05)'; x.fill();
+      x.fillStyle = 'rgba(6,12,24,0.62)'; x.fill();
       x.strokeStyle = 'rgba(201,162,39,0.85)'; x.lineWidth = 3; x.stroke();
-      // المكان
       var place = String(t.place || '');
       var fs = 46;
       x.textAlign = 'right'; x.direction = 'rtl'; x.fillStyle = '#ffffff';
@@ -1258,13 +1285,11 @@
       while (x.measureText(place).width > 470 && fs > 24);
       x.fillText(place, W - 130, y + rowH / 2 + 17);
       var pw = x.measureText(place).width;
-      // السعر
       var price = nfmt(quotePriceFor(t)) + ' ج.م';
       x.textAlign = 'left'; x.fillStyle = '#e5c25c';
       x.font = '700 50px "Noto Kufi Arabic","Noto Naskh Arabic",system-ui,sans-serif';
       x.fillText(price, 130, y + rowH / 2 + 18);
       var prw = x.measureText(price).width;
-      // نقاط بينهم
       var x1 = W - 150 - pw - 14, x2 = 130 + prw + 14;
       if (x1 > x2) {
         x.strokeStyle = 'rgba(201,162,39,0.55)'; x.lineWidth = 4; x.setLineDash([3, 12]);
@@ -1273,42 +1298,90 @@
       }
       y += rowH + gap;
     });
-    // تذييل
-    x.textAlign = 'center'; x.fillStyle = 'rgba(217,180,74,0.85)';
+    // ٧) تذييل
+    x.textAlign = 'center'; x.fillStyle = 'rgba(217,180,74,0.9)';
     x.font = '600 34px "Noto Kufi Arabic","Noto Naskh Arabic",system-ui,sans-serif';
     x.fillText('دفتر حسابات', W / 2, H - 80);
     return cv;
   }
   function makeQuoteImage() {
     if (!(getData().quotes || []).length) { state.qErr = 'مفيش تسعيرات محفوظة — احفظ بند الأول وبعدين اعمل الصورة.'; render(); return; }
-    var cv = drawQuoteImage();
     var done = function (blob) {
       if (!blob) { state.qErr = 'مش قادر أعمل الصورة — جرّب تاني.'; render(); return; }
-      var fname = 'اسعار-المشاوير.png';
-      try {
-        var file = new File([blob], fname, { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          navigator.share({ files: [file], title: 'قائمة أسعار المشاوير' }).catch(function () {});
-        }
-      } catch (e) {}
+      state.quoteBlob = blob;
       try {
         var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.href = url; a.download = fname;
-        document.body.appendChild(a); a.click(); a.remove();
         if (state.quoteImg) { try { URL.revokeObjectURL(state.quoteImg); } catch (e) {} }
         state.quoteImg = url;
-      } catch (e) {}
-      state.qMsg = false;
+      } catch (e) { state.quoteImg = ''; }
+      state.qMsg = false; state.qErr = ''; state.qNote = '';
       render();
     };
-    if (cv.toBlob) cv.toBlob(done, 'image/png');
-    else {
-      var b64 = cv.toDataURL('image/png').split(',')[1];
-      var bin = atob(b64), arr = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      done(new Blob([arr], { type: 'image/png' }));
+    loadQuoteBg(function (bg) {
+      var cv = drawQuoteImage(bg);
+      if (cv.toBlob) cv.toBlob(done, 'image/png');
+      else {
+        var b64 = cv.toDataURL('image/png').split(',')[1];
+        var bin = atob(b64), arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        done(new Blob([arr], { type: 'image/png' }));
+      }
+    });
+  }
+  function quoteDownload() {
+    if (!state.quoteImg) { state.qErr = 'اعمل الصورة الأول — دوس «إصدار صورة».'; render(); return; }
+    try {
+      var a = document.createElement('a');
+      a.href = state.quoteImg; a.download = 'اسعار-المشاوير.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      state.qNote = 'الصورة نزلت في «التنزيلات» على تليفونك.';
+      render();
+    } catch (e) { state.qErr = 'مش قادر أنزّل الصورة — جرّب تاني.'; render(); }
+  }
+  function quoteSaveToGallery() {
+    if (!state.quoteBlob) { state.qErr = 'اعمل الصورة الأول — دوس «إصدار صورة».'; render(); return; }
+    var fname = 'اسعار-المشاوير.png', file = null, canShare = false;
+    try { file = new File([state.quoteBlob], fname, { type: 'image/png' }); } catch (e) {}
+    try { canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { canShare = false; }
+    if (canShare) {
+      try {
+        navigator.share({ files: [file], title: 'قائمة أسعار المشاوير' }).then(function () {
+          state.qNote = 'لو ظهرت لك قائمة تطبيقات، اختار «الصور» أو «الملفات» عشان الصورة تتحفظ.';
+          render();
+        }).catch(function () {});
+        return;
+      } catch (e) {}
     }
+    try {
+      var a = document.createElement('a');
+      a.href = state.quoteImg; a.download = fname;
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch (e) {}
+    state.qNote = 'المتصفح ده مفيش فيه شيت مشاركة — الصورة نزلت في «التنزيلات» على تليفونك.';
+    render();
+  }
+  function setQuoteBgFile(file) {
+    if (!file) return;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        var maxW = 1000, sc = Math.min(1, maxW / im.width);
+        var cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(im.width * sc)); cv.height = Math.max(1, Math.round(im.height * sc));
+        try { cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); } catch (e) {}
+        var url = '';
+        try { url = cv.toDataURL('image/jpeg', 0.72); } catch (e) { url = String(fr.result || ''); }
+        if (!url) { state.qErr = 'مش قادر أقرا الصورة دي — جرّب صورة تانية.'; render(); return; }
+        var d = getData(); d.quoteBg = url; d.quoteBgUpd = Date.now(); setData(d);
+        state.qErr = ''; state.qNote = 'الخلفية اتغيرت — دوس «إصدار صورة» تاني عشان تشوفها.';
+        render();
+      };
+      im.onerror = function () { state.qErr = 'مش قادر أقرا الصورة دي — جرّب صورة تانية.'; render(); };
+      im.src = String(fr.result || '');
+    };
+    fr.onerror = function () { state.qErr = 'مش قادر أقرا الملف ده.'; render(); };
+    fr.readAsDataURL(file);
   }
   function fuelResHtml() {
     var c = fuelCalc();
@@ -1391,7 +1464,14 @@
       '<p class="sh" style="margin-top:10px">التسعيرات المحفوظة</p>' +
       '<div id="quotes">' + quotesHtml() + '</div>' +
       '<button class="btn" id="quote-img" type="button" style="margin-top:12px">إصدار صورة</button>' +
-      (state.quoteImg ? '<img class="qimg" src="' + state.quoteImg + '" alt="قائمة أسعار المشاوير"><p class="fine" style="margin:6px 0 0;text-align:center">اضغط مطوّل على الصورة لحفظها في الاستديو، أو دوّس «إصدار صورة» تاني لو مش نزلت.</p>' : '') +
+      (state.quoteImg ? '<img class="qimg" src="' + state.quoteImg + '" alt="قائمة أسعار المشاوير">' +
+        '<button class="btn" id="quote-save-img" type="button">حفظ في الاستديو</button>' +
+        '<button class="btn alt" id="quote-dl" type="button">تنزيل الملف</button>' +
+        '<button class="btn alt" id="qbg-pick" type="button">تغيير خلفية الصورة</button>' +
+        (getData().quoteBg ? '<button class="btn alt" id="qbg-reset" type="button">رجّع الخلفية الأصلية</button>' : '') +
+        '<input id="qbg-file" type="file" accept="image/*" style="display:none">' +
+        (state.qNote ? '<p class="okmsg">' + esc(state.qNote) + '</p>' : '') +
+        '<p class="fine" style="margin:6px 0 0;text-align:center">لو ظهرت لك قائمة تطبيقات، اختار «الصور» أو «الملفات» عشان الصورة تتحفظ. ولو مفيش قائمة، الصورة بتنزل في «التنزيلات».</p>' : '') +
       '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط المحفوظ من صفحة «ضبط».</p></div>';
   }
   function wirdCard() {
@@ -2283,6 +2363,19 @@
     if (qSave) qSave.onclick = function () { addQuote(); };
     var qImg = document.getElementById('quote-img');
     if (qImg) qImg.onclick = function () { makeQuoteImage(); };
+    var qSaveImg = document.getElementById('quote-save-img');
+    if (qSaveImg) qSaveImg.onclick = function () { quoteSaveToGallery(); };
+    var qDl = document.getElementById('quote-dl');
+    if (qDl) qDl.onclick = function () { quoteDownload(); };
+    var qbgPick = document.getElementById('qbg-pick');
+    if (qbgPick) qbgPick.onclick = function () { var f = document.getElementById('qbg-file'); if (f) f.click(); };
+    var qbgFile = document.getElementById('qbg-file');
+    if (qbgFile) qbgFile.onchange = function () { setQuoteBgFile(this.files && this.files[0]); };
+    var qbgReset = document.getElementById('qbg-reset');
+    if (qbgReset) qbgReset.onclick = function () {
+      var d = getData(); delete d.quoteBg; d.quoteBgUpd = Date.now(); setData(d);
+      state.qErr = ''; state.qNote = 'رجعت الخلفية الأصلية.'; render();
+    };
     document.querySelectorAll('[data-qdel]').forEach(function (b) {
       b.onclick = function () {
         var id = b.getAttribute('data-qdel');
