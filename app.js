@@ -45,7 +45,8 @@
 
   // ---- data ----
   function dataKey(id) { return 'u:' + id + ':money'; }
-  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0, last: 0 }; if (!d.nset || typeof d.nset !== 'object') d.nset = { wirdOn: true, wirdTime: '09:00', sabahOn: true, sabahTime: '06:30', masaOn: true, masaTime: '17:30', dayOn: false, dayEvery: 3, dayFrom: 9, dayTo: 24 };
+  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0, last: 0 }; if (!d.fuel || typeof d.fuel !== 'object') d.fuel = { price: 23, kml: '', oil: 1, dep: 1, margin: 50, km: '' };
+    if (!d.nset || typeof d.nset !== 'object') d.nset = { wirdOn: true, wirdTime: '09:00', sabahOn: true, sabahTime: '06:30', masaOn: true, masaTime: '17:30', dayOn: false, dayEvery: 3, dayFrom: 9, dayTo: 24 };
     if (d.nset.dayTo === 21 && !d.nset.dayTo24) { d.nset.dayTo = 24; d.nset.dayTo24 = 1; } return d; }
   function setData(d) { write(dataKey(state.user.id), d); if (typeof syncPush === 'function') syncPush(); }
   // مرة واحدة: «كافية» القديمة تبقى «كافيه» (بموافقة أسامة) — من غير أي تغيير تاني في المدخل
@@ -315,7 +316,7 @@
     });
     out.items.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
     // الإعدادات (إشعارات/وِرد) بتتزامن كمان — الأحدث تعديل هو اللي يكسب
-    ['nset', 'wird'].forEach(function (k) {
+    ['nset', 'wird', 'fuel'].forEach(function (k) {
       var ka = num(a && a[k + 'Upd'] || 0), kb = num(b && b[k + 'Upd'] || 0);
       var pick = kb > ka ? (b[k] || a[k]) : (a[k] || b[k]);
       if (pick && typeof pick === 'object') out[k] = JSON.parse(JSON.stringify(pick));
@@ -913,7 +914,8 @@
       ['log', 'السجل', ico('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/>')],
       ['debt', 'الالتزامات', ico('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3 11h18"/>')],
       ['mem', 'تذكار', ico('<path d="M6 4h12v16l-6-4-6 4z"/>')],
-      ['qur', 'قرآن وأذكار', ico('<path d="M12 6c-2-1.4-4.6-1.6-7-1.2V19c2.4-.4 5-.2 7 1.2 2-1.4 4.6-1.6 7-1.2V4.8c-2.4-.4-5-.2-7 1.2z"/><path d="M12 6v14.2"/>')]
+      ['qur', 'قرآن وأذكار', ico('<path d="M12 6c-2-1.4-4.6-1.6-7-1.2V19c2.4-.4 5-.2 7 1.2 2-1.4 4.6-1.6 7-1.2V4.8c-2.4-.4-5-.2-7 1.2z"/><path d="M12 6v14.2"/>')],
+      ['fuel', 'البنزين', ico('<path d="M6 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16"/><path d="M4 21h13"/><path d="M15 9h2.5a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V9l-2.5-2.5"/><path d="M7 7h5"/>')]
     ];
     var dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>';
     var menu = state.menu ? '<div class="appmenu" id="appmenu">' +
@@ -921,11 +923,12 @@
       '<button type="button" data-act="share">مشاركة</button>' +
       '<button type="button" data-act="logout" class="danger">تسجيل الخروج</button>' +
       '</div>' : '';
-    var TOP = ['log', 'debt', 'mem', 'qur'], BOT = ['home', 'out', 'in', 'bal'];
+    var TOP = ['log', 'debt', 'mem', 'qur', 'fuel'], BOT = ['home', 'out', 'in', 'bal'];
+    var SHORT = { log: 'السجل', debt: 'التزامات', mem: 'تذكار', qur: 'قرآن وأذكار', fuel: 'البنزين' };
     var byId = {}; tabs.forEach(function (t) { byId[t[0]] = t; });
     var topnav = '<div class="topnav">' + TOP.map(function (id) {
       var t = byId[id];
-      return '<button class="topbtn' + (state.tab === id ? ' on' : '') + '" data-tab="' + id + '" aria-label="' + t[1] + '">' + t[1] + '</button>';
+      return '<button class="topbtn' + (state.tab === id ? ' on' : '') + '" data-tab="' + id + '" aria-label="' + t[1] + '">' + (SHORT[id] || t[1]) + '</button>';
     }).join('') + '</div>';
     var head = '<div class="wrap"><div class="top">' + topnav +
       '<div class="topbtns"><button class="dots" id="menu" type="button" aria-label="القائمة" aria-haspopup="true" aria-expanded="' + (state.menu ? 'true' : 'false') + '">' + dots + '</button></div></div>' +
@@ -1033,6 +1036,7 @@
     if (state.tab === 'debt') return debtView();
     if (state.tab === 'mem') return memView();
     if (state.tab === 'qur') return quranView();
+    if (state.tab === 'fuel') return fuelView();
     return logView();
   }
 
@@ -1091,6 +1095,7 @@
 
   function outView() {
     var daySum = tot(items().filter(function (x) { return dn(x.ts) === state.day && typ(x) === 'out'; }));
+    var list = outs().slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
     var html = '<div class="card"><h2>الخارج</h2>' +
       '<div class="box"><p class="ttl">صرفت كام؟</p>' +
       field('المبلغ', 'amount', state.amount, '0') + bucketPick('out', state.bucketOut) +
@@ -1102,8 +1107,47 @@
       field(state.cat === 'غير ذلك' ? 'صرفت في إيه' : 'ملاحظة (اختياري)', 'note', state.note, state.cat === 'غير ذلك' ? 'مثال: حاجة للبيت' : 'اختياري') +
       (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
       '<button class="btn" id="add-out">سجل الصرف</button></div>' +
-      '<p class="fine">صرفت في ' + esc(state.day) + ': ' + money(daySum) + ' ج.م</p></div>';
+      '<p class="fine">صرفت في ' + esc(state.day) + ': ' + money(daySum) + ' ج.م</p>' +
+      '<p class="fine">إجمالي الخارج: ' + money(tot(list)) + ' ج.م</p>' +
+      (list.length ? list.map(rowHtml).join('') : '<p class="fine">مفيش مصاريف متسجلة</p>') + '</div>';
     return html;
+  }
+  function fuelCalc() {
+    var f = getData().fuel || {};
+    var price = num(f.price), kml = num(f.kml), oil = num(f.oil), dep = num(f.dep), mg = num(f.margin), km = num(f.km);
+    var perL = kml > 0 ? price / kml : 0;
+    var cost = perL + oil + dep;
+    var sell = cost * (1 + mg / 100);
+    return { price: price, kml: kml, oil: oil, dep: dep, mg: mg, km: km, perL: perL, cost: cost, sell: sell, trip: sell * km, ok: price > 0 && kml > 0 };
+  }
+  function fuelResHtml() {
+    var c = fuelCalc();
+    if (!c.ok) return '<p class="fine" style="margin:10px 0 0">اكتب سعر اللتر وكام كيلو العربية بتعمل في اللتر، والحساب هيظهر هنا على طول.</p>';
+    return '<div class="frow"><span>البنزين للكيلو</span><b>' + money(c.perL) + ' ج.م</b></div>' +
+      '<div class="frow"><span>الزيت + الهلاك للكيلو</span><b>' + money(c.oil + c.dep) + ' ج.م</b></div>' +
+      '<div class="frow"><span>تكلفة الكيلو</span><b>' + money(c.cost) + ' ج.م</b></div>' +
+      '<div class="frow big"><span>سعر الكيلو بعد الهامش</span><b>' + money(c.sell) + ' ج.م</b></div>' +
+      (c.km > 0 ? '<div class="frow big"><span>مشوار ' + money(c.km) + ' كم</span><b>' + money(c.trip) + ' ج.م</b></div>' : '');
+  }
+  function fuelView() { return fuelCard(); }
+  function fuelCard() {
+    var f = getData().fuel || {};
+    return '<div class="card"><h2>حساب البنزين</h2>' +
+      '<p class="fine" style="margin:0 0 6px;text-align:center">اكتب سعر اللتر وكام كيلو العربية بتعمل في اللتر، والتطبيق يحسبلك تكلفة الكيلو وسعر الكيلو.</p>' +
+      '<div class="fpair">' +
+        field('سعر اللتر (ج.م)', 'fprice', f.price, '23', 'tel', 'numeric') +
+        field('كام كيلو في اللتر', 'fkml', f.kml, 'مثال: 12', 'tel', 'numeric') +
+      '</div>' +
+      '<div id="fuelres">' + fuelResHtml() + '</div>' +
+      '<div class="fpair">' +
+        field('زيت للكيلو (ج.م)', 'foil', f.oil, '1', 'tel', 'numeric') +
+        field('هلاك للكيلو (ج.م)', 'fdep', f.dep, '1', 'tel', 'numeric') +
+      '</div>' +
+      '<div class="fpair">' +
+        field('هامش الربح %', 'fmargin', f.margin, '50', 'tel', 'numeric') +
+        field('مسافة المشوار (كم)', 'fkm', f.km, 'اختياري', 'tel', 'numeric') +
+      '</div>' +
+      '<p class="fine" style="margin:8px 0 0">القيم بتتحفظ على حسابك وبترجع زي ما هي.</p></div>';
   }
   function wirdCard() {
     var w = getData().wird || { pos: 1, pages: 1, done: 0, day: '' };
@@ -1283,7 +1327,7 @@
   }
 
   function inView() {
-    var list = ins();
+    var list = ins().slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
     var html = '<div class="card"><h2>الوارد</h2>' +
       field('التاريخ', 'day', state.day, '', 'date') +
       field('المبلغ', 'inc', state.incAmount, '0') + bucketPick('in', state.bucketIn) +
@@ -1927,6 +1971,22 @@
     var openFromHome = function () {
       state.tab = 'qur'; state.qview = 'read'; state.qpage = lastPage(); rememberPage(state.qpage); render();
     };
+    var fsave = null;
+    [['fprice', 'price'], ['fkml', 'kml'], ['foil', 'oil'], ['fdep', 'dep'], ['fmargin', 'margin'], ['fkm', 'km']].forEach(function (p) {
+      var fe = document.getElementById('f-' + p[0]);
+      if (!fe) return;
+      fe.oninput = function () {
+        var d = getData();
+        if (!d.fuel || typeof d.fuel !== 'object') d.fuel = {};
+        d.fuel[p[1]] = fe.value;
+        d.fuelUpd = Date.now();
+        write(dataKey(state.user.id), d);
+        var box = document.getElementById('fuelres');
+        if (box) box.innerHTML = fuelResHtml();
+        clearTimeout(fsave);
+        fsave = setTimeout(function () { var dd = getData(); dd.fuelUpd = Date.now(); setData(dd); }, 900);
+      };
+    });
     if ((el = document.getElementById('home-wird'))) el.onclick = openFromHome;
     if ((el = document.getElementById('home-wird-page'))) el.onclick = openFromHome;
     if ((el = document.getElementById('home-wird-open'))) el.onclick = openFromHome;
