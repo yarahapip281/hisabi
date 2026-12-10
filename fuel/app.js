@@ -1185,9 +1185,10 @@
     var xAdd = km > 0 ? r2(band === 'over' ? xOver : xUnder) : 0;
     // الفلوس كلها = المسافة × سعر الكيلو + الزيادة
     var perKmIn = num(f.perKm);
-    var perKm = perKmIn > 0 ? perKmIn : r2(perL + oil + tyre + maint);
-    var hasRate = perKmIn > 0;
-    var base = r2(perKm * km);
+    var perKmExact = perL + oil + tyre + maint;
+    var perKm = r2(perKmExact);
+    var hasRate = hasFuel && perKm > 0;
+    var base = r2(perKmExact * km);
     var total = r2(base + xAdd + wash);
     return { perKm: perKm, perKmIn: perKmIn, hasRate: hasRate, base: base, xAdd: xAdd, band: band, total: total, price: price, kml: kml, hasFuel: hasFuel, liters: liters, fuelTrip: fuelTrip, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, wash: wash, washOn: washOn, washKm: cleanKm, washPrice: cleanPrice, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && hasFuel };
   }
@@ -1201,7 +1202,7 @@
     var c = quoteCalc();
     if (!c.ok) return '';
     if (!(c.km > 0)) return '';
-    return money(c.trip) + ' ج.م';
+    return money(c.total) + ' ج.م';
   }
   function quotesHtml() {
     var list = (getData().quotes || []).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
@@ -1225,7 +1226,7 @@
     if (!(km > 0)) { state.qErr = 'اكتب كام كيلو.'; render(); return; }
     if (!c.ok) { state.qErr = 'اضبط البنزين الأول من علامة الضبط.'; render(); return; }
     var d = getData();
-    d.quotes.push({ id: uid(), place: place, km: km, cost: r2(c.trip), perKm: r2(c.cost), liters: r2(c.liters), price: c.price, kml: c.kml, ts: Date.now(), upd: Date.now() });
+    d.quotes.push({ id: uid(), place: place, km: km, cost: r2(c.total), perKm: r2(c.perKm), liters: r2(c.liters), price: c.price, kml: c.kml, ts: Date.now(), upd: Date.now() });
     setData(d);
     state.quotePlace = '';
     state.quoteKm = '';
@@ -1516,7 +1517,8 @@
     if (!d) return '<div class="trow"><span>التفصيل مش متسجل في المشوار القديم ده — اتعمل قبل ما نضيف التفصيل.</span></div>';
     var row = function (lbl, val) { return '<div class="trow tdet"><span>' + lbl + '</span><b>' + val + '</b></div>'; };
     var h = row('المسافة', nfmt(d.km) + ' كم');
-    if (d.perKm > 0) h += row('سعر الكيلو', money(d.perKm) + ' ج.م');
+    if (d.perKm > 0) h += row('تكلفة الكيلو', money(d.perKm) + ' ج.م');
+    if (d.fuel > 0) h += row('البنزين', money(d.fuel) + ' ج.م');
     if (d.oil > 0) h += row('الزيت', money(d.oil) + ' ج.م');
     if (d.tyre > 0) h += row('الكاوتش', money(d.tyre) + ' ج.م');
     if (d.maint > 0) h += row('صيانة العربية', money(d.maint) + ' ج.م');
@@ -1623,7 +1625,8 @@
       return '<div class="frow' + (add ? ' addrow' : '') + '"><span>' + lbl + '</span><b>' + val + '</b></div>';
     };
     var rows = row('المسافة', nfmt(c.km) + ' كم');
-    if (c.hasRate) rows += row('سعر الكيلو', money(c.perKm) + ' ج.م');
+    if (c.hasRate) rows += row('تكلفة الكيلو', money(c.perKm) + ' ج.م');
+    if (c.perL > 0) rows += row('البنزين', money(r2(c.perL * c.km)) + ' ج.م');
     if (c.oil > 0) rows += row('الزيت', money(r2(c.oil * c.km)) + ' ج.م');
     if (c.tyre > 0) rows += row('الكاوتش', money(r2(c.tyre * c.km)) + ' ج.م');
     if (c.maint > 0) rows += row('صيانة العربية', money(r2(c.maint * c.km)) + ' ج.م');
@@ -1631,7 +1634,7 @@
     if (c.xAdd > 0) rows += row('زيادة التسعيرة (' + (c.band === 'over' ? 'فوق 200 كم' : 'أقل من 200 كم') + ')', '+' + money(c.xAdd) + ' ج.م', true);
     var head = c.hasRate
       ? '<div class="fare"><span>الفلوس كلها (' + nfmt(c.km) + ' كم × ' + money(c.perKm) + ')</span><b>' + money(c.total) + '</b><small>ج.م</small></div>'
-      : '<p class="fine" style="margin:8px 0 0">اضبط <b>سعر الكيلو</b> من «ضبط» عشان يظهر الإجمالي.</p>';
+      : '<p class="fine" style="margin:8px 0 0">اضبط <b>سعر لتر البنزين</b> و<b>اللتر بيمشي كام كيلو</b> من «ضبط» عشان يظهر الإجمالي.</p>';
     var tot = c.hasRate ? row('الإجمالي (' + nfmt(c.km) + ' كم)', money(c.total) + ' ج.م', true) : '';
     return head + rows + tot;
   }
@@ -1695,13 +1698,11 @@
     var washPrice = num(f.cleanPrice), washKm = num(f.cleanKm);
     var perL = num(f.kml) > 0 ? num(f.price) / num(f.kml) : 0;
     var perKm = (perL + oil + tyre + maint) > 0 ? (perL + oil + tyre + maint) : 0;
-    var sell = num(f.perKm);
     var out = '<div class="fsum">';
     if (num(f.price) > 0 && num(f.kml) > 0) out += '<div class="frow"><span>سعر لتر البنزين</span><b>' + money(f.price) + ' ج.م</b></div>' +
       '<div class="frow"><span>اللتر بيمشي</span><b>' + nfmt(f.kml) + ' كم</b></div>';
     if (perL > 0) out += '<div class="frow"><span>البنزين للكيلو</span><b>' + money(perL) + ' ج.م</b></div>';
     if (perKm > 0) out += '<div class="frow"><span>الكيلو بيوقف عليك</span><b>' + money(perKm) + ' ج.م</b></div>';
-    if (sell > 0) out += '<div class="frow addrow"><span>سعر الكيلو اللي بتبيعه</span><b>' + money(sell) + ' ج.م</b></div>';
     if (washPrice > 0 && washKm > 0) out += '<div class="frow"><span>غسيل بعد ' + nfmt(washKm) + ' كم</span><b>' + money(washPrice) + ' ج.م</b></div>';
     if (miss.length) out += '<p class="fine" style="margin:4px 0 0">ناقص: ' + esc(miss.join(' · ')) +
       (miss.length === 1 ? ' — لحد ما تكتبه تكلفة الكيلو مش هتطلع.' : ' — لحد ما تكتبهم تكلفة الكيلو مش هتطلع.') + '</p>';
@@ -1718,9 +1719,6 @@
         field('اللتر بيمشي كام كيلو', 'fkml', f.kml, 'مثال: 15', 'tel', 'numeric') +
       '</div>' +
       '<p class="fine" style="margin:6px 0 0">سعر اللتر ÷ الكيلومترات اللي اللتر بيمشيها = البنزين للكيلو، وبيتضاف في «الكيلو بيوقف عليك» تحت.</p>' +
-      '<p class="sh">سعر الكيلو اللي بتبيعه</p>' +
-      field('سعر الكيلو (ج.م) — اللي بتاخده على الكيلو', 'fperkm', f.perKm, 'مثال: 7', 'tel', 'numeric') +
-      '<p class="fine" style="margin:6px 0 0">ده السعر اللي بتاخده على الكيلو — هو اللي بيتحسب عليه «الفلوس كلها».</p>' +
       '<p class="sh">غيار الزيت</p>' +
       '<div class="fpair">' +
         field('الغيار بكام (ج.م)', 'foilprice', f.oilPrice, '1500', 'tel', 'numeric') +
