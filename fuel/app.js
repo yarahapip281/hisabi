@@ -1356,12 +1356,18 @@
       while (x.measureText(place).width > 470 && fs > 24);
       x.fillText(place, W - 130, y + rowH / 2 + 17);
       var pw = x.measureText(place).width;
+      // المسافة بالكيلومتر جنب اسم المكان
+      var kmTxt = nfmt(t.km) + ' كم';
+      x.font = '700 36px "Noto Kufi Arabic","Noto Naskh Arabic",system-ui,sans-serif';
+      x.fillStyle = 'rgba(255,255,255,0.9)';
+      x.fillText(kmTxt, W - 130 - pw - 26, y + rowH / 2 + 12);
+      var kw = x.measureText(kmTxt).width;
       var price = money(quotePriceFor(t)) + ' ج.م';
       x.textAlign = 'left'; x.fillStyle = '#e5c25c';
       x.font = '700 50px "Noto Kufi Arabic","Noto Naskh Arabic",system-ui,sans-serif';
       x.fillText(price, 130, y + rowH / 2 + 18);
       var prw = x.measureText(price).width;
-      var x1 = W - 150 - pw - 14, x2 = 130 + prw + 14;
+      var x1 = W - 150 - pw - 26 - kw - 14, x2 = 130 + prw + 14;
       if (x1 > x2) {
         x.strokeStyle = 'rgba(201,162,39,0.55)'; x.lineWidth = 4; x.setLineDash([3, 12]);
         x.beginPath(); x.moveTo(x1, y + rowH / 2); x.lineTo(x2, y + rowH / 2); x.stroke();
