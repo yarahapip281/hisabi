@@ -14,6 +14,7 @@
   function write(k, v) { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) {} }
   function num(v) { var x = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(x) ? x : 0; }
   function money(n) { return num(n).toFixed(2); }
+  function moneyS(n) { var s = money(n); return s.charAt(0) === '-' ? '\u2066' + s + '\u2069' : s; }
   function nfmt(n) { return String(Math.round(num(n) * 100) / 100); }
   function r2(n) { return Math.round(num(n) * 100) / 100; }
   function dn(ts) { var d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -1699,7 +1700,7 @@
   }
   function moveLine(day, k) {
     var m = dayMove(day, k);
-    return 'وارد ' + money(m.in) + ' · خارج ' + money(m.out) + ' · صافي ' + money(m.net) + ' ج.م';
+    return 'وارد ' + money(m.in) + ' · خارج ' + money(m.out) + ' · صافي ' + money(m.net) + '\u00a0ج.م';
   }
   function counts() { return getData().counts.slice().sort(function (a, b) { return a.day < b.day ? 1 : (a.day > b.day ? -1 : 0); }); }
   function countOf(day) { var l = counts().filter(function (c) { return c.day === day; }); return l[0] || null; }
@@ -1718,7 +1719,7 @@
   function diffOf(counted, expected) {
     var diff = num(counted) - num(expected), a = Math.abs(diff);
     return {
-      text: diff === 0 ? 'مطابق' : ((diff > 0 ? 'زيادة ' : 'عجز ') + money(a) + ' ج.م'),
+      text: diff === 0 ? 'مطابق' : ((diff > 0 ? 'زيادة ' : 'عجز ') + money(a) + '\u00a0ج.م'),
       color: diff > 0 ? '#15803d' : (diff < 0 ? '#b91c1c' : '#6b7280')
     };
   }
@@ -1749,7 +1750,7 @@
         return '<small style="display:block;margin-top:3px;font-size:11.5px;color:#6b7280">' + label + ' · مش مسجل</small>';
       }
       var exp = bucketAsOf(day, k), dl = diffOf(v, exp);
-      return '<small style="display:block;margin-top:3px;font-size:11.5px;color:#4b5563">' + label + ' · معايا <b>' + money(v) + '</b> · المفروض ' + money(exp) + ' · <b style="color:' + dl.color + '">' + esc(dl.text) + '</b></small>';
+      return '<small style="display:block;margin-top:3px;font-size:11.5px;color:#4b5563">' + label + ' · معايا <b>' + money(v) + '</b> · المفروض ' + moneyS(exp) + ' · <b style="color:' + dl.color + '">' + esc(dl.text) + '</b></small>';
     }).join('');
     return '<div class="row" style="display:block">' + head + lines + '</div>';
   }
@@ -1814,8 +1815,8 @@
   function balView() {
     var rows = [['insta', 'انستا'], ['cash', 'كاش'], ['hand', 'نقدي']];
     return '<div class="card"><h2>الرصيد</h2><p class="intro">انت معاك</p>' +
-      rows.map(function (r) { return '<div class="balrow"><span>' + r[1] + '</span><b>' + money(balOf(r[0])) + ' ج.م</b></div>'; }).join('') +
-      '<p class="total">الإجمالي: ' + money(balTotal()) + ' ج.م</p>' +
+      rows.map(function (r) { return '<div class="balrow"><span>' + r[1] + '</span><b>' + moneyS(balOf(r[0])) + '\u00a0ج.م</b></div>'; }).join('') +
+      '<p class="total">الإجمالي: ' + moneyS(balTotal()) + '\u00a0ج.م</p>' +
       '<button class="btn trbtn" id="open-tr">' + (state.trOpen ? 'إلغاء التحويل' : 'تحويل بين البنود') + '</button>' +
       (state.trOpen ? trForm() : '') + '</div>' + countView();
   }
@@ -1860,7 +1861,7 @@
         '<div class="dsum"><span>دخل</span><b class="gin">' + money(si) + '</b><small>ج.م</small></div>' +
         '<div class="dsum"><span>خرج</span><b class="gout">' + money(so) + '</b><small>ج.م</small></div>' +
       '</div>' +
-      '<div class="dsumnet"><span>الصافي</span><span class="dsv"><b class="' + (si - so < 0 ? 'gout' : 'gin') + '">' + money(si - so) + '</b><small>ج.م</small></span></div>' +
+      '<div class="dsumnet"><span>الصافي</span><span class="dsv"><b class="' + (si - so < 0 ? 'gout' : 'gin') + '">' + moneyS(si - so) + '</b><small>ج.م</small></span></div>' +
       (shown.length ? shown.map(rowHtml).join('') : '<p class="fine">مفيش حركة في الفترة دي</p>') + '</div>';
   }
 
@@ -1949,7 +1950,7 @@
     return '<div class="card"><h2>الالتزامات والديون</h2>' + notifBox('debt') +
       block('me', 'عليّا', me, totalSide('me')) +
       block('them', 'ليّا', them, totalSide('them')) +
-      '<p class="total">الصافي: ' + money(totalSide('them') - totalSide('me')) + ' ج.م</p>' +
+      '<p class="total">الصافي: ' + moneyS(totalSide('them') - totalSide('me')) + '\u00a0ج.م</p>' +
       form + '</div>';
   }
 
@@ -1975,7 +1976,7 @@
     return '<div class="row debt"><div class="rl"><b>' + esc(x.name) + (info && info.soon && r > 0 ? ' <span class="soon">مستحق قريب</span>' : '') + '</b>' +
       (line2 ? '<small>' + esc(line2) + '</small>' : '') +
       (line3 ? '<small>' + line3 + '</small>' : '<small>من غير تاريخ</small>') +
-      '<small>الكلي ' + money(x.total) + ' · دفع ' + money(x.paid) + ' · الباقي ' + money(r) + ' ج.م</small></div>' +
+      '<small>الكلي ' + money(x.total) + ' · دفع ' + money(x.paid) + ' · الباقي ' + money(r) + '\u00a0ج.م</small></div>' +
       (r > 0 ? '<button class="tiny settle" data-settle="' + esc(x.id) + '">' + (side === 'me' ? 'سدّدت' : 'استلمت') + '</button>' : '') + ctrl + '</div>' +
       (state.debtEdit === x.id ? debtEditForm(x) : '');
   }
@@ -2000,18 +2001,20 @@
 
   function rowHtml(x) {
     if (typ(x) === 'tr') {
-      var tl = 'تحويل — من ' + bLabel(x.from) + ' إلى ' + bLabel(x.to) + (x.note ? ' — ' + x.note : '') + ' · ' + dn(x.ts).slice(5);
+      var tn = 'تحويل — من ' + bLabel(x.from) + ' إلى ' + bLabel(x.to) + (x.note ? ' — ' + x.note : '');
+      var tm = dn(x.ts).slice(5);
       var tc = state.delId === x.id
         ? '<button class="tiny rowdel" data-del-confirm="' + esc(x.id) + '">تأكيد الحذف</button>'
         : '<button class="tiny" data-del="' + esc(x.id) + '" aria-label="حذف">🗑️</button>';
-      return '<div class="row trrow"><span class="rl tr">' + esc(tl) + '</span><b class="amt tr">' + money(x.amount) + ' ج.م</b>' + tc + '</div>';
+      return '<div class="row trrow"><span class="rl tr"><span class="rlname">' + esc(tn) + '</span><span class="rlmeta">' + esc(tm) + '</span></span><b class="amt tr">' + money(x.amount) + ' ج.م</b>' + tc + '</div>';
     }
     var isIn = typ(x) === 'in';
-    var label = (isIn ? 'وارد' : (x.cat || 'خارج')) + (x.note ? ' — ' + x.note : '') + ' · ' + dn(x.ts).slice(5) + ' · ' + bLabel(bkey(x));
+    var name = (isIn ? 'وارد' : (x.cat || 'خارج')) + (x.note ? ' — ' + x.note : '');
+    var meta = dn(x.ts).slice(5) + ' · ' + bLabel(bkey(x));
     var ctrl = state.delId === x.id
       ? '<button class="tiny rowdel" data-del-confirm="' + esc(x.id) + '">تأكيد الحذف</button>'
       : '<button class="tiny" data-del="' + esc(x.id) + '" aria-label="حذف">🗑️</button>';
-    return '<div class="row"><span class="rl' + (isIn ? ' in' : '') + '">' + esc(label) + '</span><b class="amt' + (isIn ? ' in' : '') + '">' + (isIn ? '+' : '-') + money(x.amount) + ' ج.م</b>' + ctrl + '</div>';
+    return '<div class="row"><span class="rl' + (isIn ? ' in' : '') + '"><span class="rlname">' + esc(name) + '</span><span class="rlmeta">' + esc(meta) + '</span></span><b class="amt' + (isIn ? ' in' : '') + '">' + (isIn ? '+' : '-') + money(x.amount) + ' ج.م</b>' + ctrl + '</div>';
   }
 
   // ---- events ----
