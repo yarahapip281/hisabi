@@ -11,7 +11,7 @@
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
   function read(k, d) { try { var v = localStorage.getItem(P + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function write(k, v) { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) {} }
+  function write(k, v) { try { localStorage.setItem(P + k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   function num(v) { var x = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(x) ? x : 0; }
   function money(n) { return num(n).toFixed(2); }
   function moneyS(n) { var s = money(n); return s.charAt(0) === '-' ? '\u2066' + s + '\u2069' : s; }
@@ -67,7 +67,7 @@
     }
     if (!d.nset || typeof d.nset !== 'object') d.nset = { wirdOn: true, wirdTime: '09:00', sabahOn: true, sabahTime: '06:30', masaOn: true, masaTime: '17:30', dayOn: false, dayEvery: 3, dayFrom: 9, dayTo: 24 };
     if (d.nset.dayTo === 21 && !d.nset.dayTo24) { d.nset.dayTo = 24; d.nset.dayTo24 = 1; } return d; }
-  function setData(d) { write(dataKey(state.user.id), d); if (typeof syncPush === 'function') syncPush(); }
+  function setData(d) { var ok = write(dataKey(state.user.id), d); if (typeof syncPush === 'function') syncPush(); return ok; }
   // مرة واحدة: «كافية» القديمة تبقى «كافيه» (بموافقة أسامة) — من غير أي تغيير تاني في المدخل
   function fixCats() {
     var d = getData(), hit = 0;
@@ -1473,15 +1473,17 @@
       maint: r2(cm.maint * num(km)), wash: cm.wash, washKm: cm.washKm, washOn: cm.washOn,
       xAdd: cm.xAdd, band: cm.band, xKm: cm.xKm, total: cm.hasRate ? r2(cm.total) : r2(cost)
     };
+    var img1 = state.odo1Img || ((d.fuel && d.fuel.odo1Img) || '');
+    var img2 = state.odo2Img || ((d.fuel && d.fuel.odo2Img) || '');
     var same = null;
-    d.trips.forEach(function (t) { if (String(t.odo1) === String(a) && String(t.odo2) === String(b)) same = t; });
+    if (a && b) d.trips.forEach(function (t) { if (String(t.odo1) === String(a) && String(t.odo2) === String(b)) same = t; });
     var last = d.trips[0];
     if (same) {
       same.km = r2(km); same.cost = cost; same.det = det; same.upd = now;
-      if (state.odo1Img) same.img1 = state.odo1Img;
-      if (state.odo2Img) same.img2 = state.odo2Img;
+      if (img1) same.img1 = img1;
+      if (img2) same.img2 = img2;
     } else {
-      d.trips.unshift({ id: uid(), odo1: String(a), odo2: String(b), km: r2(km), cost: cost, det: det, ts: now, upd: now, img1: state.odo1Img || '', img2: state.odo2Img || '' });
+      d.trips.unshift({ id: uid(), odo1: String(a || ''), odo2: String(b || ''), km: r2(km), cost: cost, det: det, ts: now, upd: now, img1: img1, img2: img2 });
       // الصور اتحفظت مع البند في السجل — بنفضّيها من الشاشة عشان مشوار جديد يبدأ نضيف
       if (state.odo1Img || state.odo2Img) {
         state.odo1Img = ''; state.odo2Img = '';
@@ -1491,8 +1493,20 @@
     }
     pruneTripPhotos(d);
     d.tripsUpd = now;
-    setData(d);
-    return true;
+    return persistData(d);
+  }
+  // لو التخزين على الموبايل مليان: بنشيل صور أقدم مشاوير لحد ما الحفظ ينفع
+  function persistData(d) {
+    if (setData(d)) return 'ok';
+    var guard = 0;
+    while (guard++ < 60) {
+      var withPhotos = d.trips.filter(function (t) { return t.img1 || t.img2; });
+      if (!withPhotos.length) return 'fail';
+      var oldest = withPhotos.reduce(function (a2, b2) { return ((a2.ts || 0) <= (b2.ts || 0)) ? a2 : b2; });
+      delete oldest.img1; delete oldest.img2;
+      if (setData(d)) return 'pruned';
+    }
+    return 'fail';
   }
   function attachTripPhoto(which, url) {
     var d = getData();
@@ -1545,8 +1559,21 @@
     }).join('');
   }
   function odoNum(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
+  // الشاشة هي المصدر: لو الخانة موجودة بنقرا منها، وبعدها الذاكرة، وبعدها المحفوظ
+  function odoVal(which) {
+    var el = document.getElementById('f-' + which);
+    if (el) return odoNum(el.value);
+    var st = which === 'odo1' ? state.odo1 : state.odo2;
+    if (st !== undefined && st !== null) return odoNum(st);
+    return odoNum(((getData().fuel) || {})[which]);
+  }
+  function curKm() {
+    var el = document.getElementById('f-fkm');
+    if (el) return num(el.value);
+    return num(((getData().fuel) || {}).km);
+  }
   function odoCalc() {
-    var a = odoNum(state.odo1), b = odoNum(state.odo2);
+    var a = odoVal('odo1'), b = odoVal('odo2');
     if (!a || !b) return { ok: false, why: 'empty' };
     var na = num(a), nb = num(b);
     if (nb <= na) return { ok: false, why: 'order' };
@@ -1577,16 +1604,27 @@
     return true;
   }
   function syncTripBtn() {}
+  var tripBusy = false;
   function newTrip() {
-    var c = odoCalc();
-    if (c.ok) logTrip(odoNum(state.odo1), odoNum(state.odo2), c.km);
-    var dd = getData();
-    if (!dd.fuel || typeof dd.fuel !== 'object') dd.fuel = {};
-    delete dd.fuel.odo1; delete dd.fuel.odo2; delete dd.fuel.odo1Img; delete dd.fuel.odo2Img; dd.fuel.km = '';
-    dd.fuelUpd = Date.now();
-    setData(dd);
-    state.odo1 = ''; state.odo2 = ''; state.odo1Img = ''; state.odo2Img = ''; state.odoMsg = '';
-    render(); window.scrollTo(0, 0);
+    if (tripBusy) return;
+    tripBusy = true;
+    try {
+      var c = odoCalc();
+      var kmNow = c.ok ? c.km : curKm();
+      var st = 'none';
+      if (kmNow > 0) st = logTrip(odoVal('odo1'), odoVal('odo2'), kmNow);
+      var dd = getData();
+      if (!dd.fuel || typeof dd.fuel !== 'object') dd.fuel = {};
+      delete dd.fuel.odo1; delete dd.fuel.odo2; delete dd.fuel.odo1Img; delete dd.fuel.odo2Img; dd.fuel.km = '';
+      dd.fuelUpd = Date.now();
+      setData(dd);
+      state.odo1 = ''; state.odo2 = ''; state.odo1Img = ''; state.odo2Img = '';
+      state.odoMsg = st === 'fail'
+        ? 'المشوار محصلش يتسجل — مساحة التخزين على الموبايل مليانة. امسح صور مشاوير قديمة من السجل وجرّب تاني.'
+        : (st === 'pruned' ? 'المشوار اتسجل في السجل ✓ (شيلنا صور مشاوير قديمة عشان المساحة)' : '');
+      render(); window.scrollTo(0, 0);
+      if (state.odoMsg) odoNote(state.odoMsg, st === 'fail');
+    } finally { tripBusy = false; }
   }
   function odoPhoto(which, file) {
     if (!file) return;
