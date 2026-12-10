@@ -245,3 +245,12 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 
 .tdet{font-size:12.5px;color:#4a5b53;margin-top:4px;border-top:1px dashed #e6efe8;padding-top:4px}
 .tdet b{font-size:13px;color:#0f6b3d}
+.userrow{display:flex;align-items:center;gap:8px;margin:4px 0 2px}
+.uav{width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid #cfe3d6;background:#eef4ef}
+.uavt{display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#215c40;font-size:15px}
+.unm{font-size:13px;font-weight:700;color:#215c40}
+.avrow{display:flex;align-items:center;gap:10px;margin:6px 0 4px;flex-wrap:wrap}
+.avbox{width:64px;height:64px;border-radius:50%;overflow:hidden;background:#eef4ef;border:2px solid #cfe3d6;display:flex;align-items:center;justify-content:center;font-size:26px;flex:0 0 auto}
+.avbox img{width:100%;height:100%;object-fit:cover}
+.avrow .qbtn{margin-top:0}
+.bkbox{margin-top:14px;padding-top:12px;border-top:1px solid #e3ece6}

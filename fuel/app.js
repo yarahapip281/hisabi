@@ -1,6 +1,8 @@
 (function () {
   'use strict';
   var P = 'hisabi:';
+  // اسم البرنامج على الشاشة: «عدادي» جوه تطبيق الأندرويد، و«تسعيرة» على الموقع
+  var APPNAME = (location.protocol === 'file:' || /androidplatform/.test(String(location.host || ''))) ? 'عدادي' : 'تسعيرة';
   var CATS = ['سيارة', 'مواصلات', 'أكل', 'كافيه', 'كارتات', 'ملابس', 'تليفون', 'شحن رصيد', 'غير ذلك'];
   var BUCKETS = [['cash', 'كاش'], ['hand', 'نقدي'], ['insta', 'انستا']];
   var VAPID = 'BLecuCnbzrWnhxPgY19dd4QqJ2VCAdCUwTLprVsWb76XPtTIOwvQ1wKDF6uLHUs6UAmMC_tY6EXEb9MxdDr_wwM';
@@ -294,7 +296,7 @@
       e.appendChild(b); e.style.display = 'block';
     }
     window.addEventListener('offline', function () { set('off', 'مستني نت'); });
-    window.addEventListener('online', function () { set('off', 'بيحاول يرفع'); });
+    window.addEventListener('online', function () { set('off', 'بيحاول يرفع'); try { if (state.user && state.user.remote) syncPull().then(function () { render(); }); } catch (e) {} });
     document.addEventListener('DOMContentLoaded', function () { if (!navigator.onLine) set('off', 'مستني نت'); });
     if (!navigator.onLine) set('off', 'مستني نت');
     return { set: set };
@@ -927,25 +929,49 @@
     var us = users();
     var setup = us.length === 0 && state.mode !== 'login';
     if (setup) {
-      return '<div class="wrap"><h1>تسعيرة</h1><div class="card"><h2>أول مرة — اعمل حسابك</h2>' +
-        field('رقم التليفون', 'user', state.setupPhone, '01xxxxxxxxx', 'tel', 'tel') +
-        field('الاسم (اختياري)', 'name', state.setupName, 'اسمك') +
-        field('الباسورد (4 أو 6 أرقام)', 'pass', state.setupPass, '4 أو 6', 'tel', 'numeric') +
+      return '<div class="wrap"><h1>' + APPNAME + '</h1><div class="card"><h2>تسجيل أول مرة</h2>' +
+        field('اسم المستخدم', 'uname', state.setupUser, 'مثال: osama', 'text') +
+        field('الباسورد (4 أو 6 أرقام)', 'pass', state.setupPass, '4 أو 6', 'password', 'numeric') +
         field('تأكيد الباسورد', 'pass2', state.setupPass2, 'اكتب الباسورد تاني', 'password', 'numeric') +
+        field('رقم التليفون', 'user', state.setupPhone, '01xxxxxxxxx', 'tel', 'tel') +
+        field('الإيميل (اختياري)', 'email', state.setupEmail, 'name@mail.com', 'email') +
+        '<p class="sh" style="margin-top:10px">صورتك (اختياري)</p>' +
+        '<div class="avrow">' +
+          '<div class="avbox">' + (state.setupPhoto ? '<img src="' + esc(state.setupPhoto) + '" alt="صورتك">' : '\u{1F642}') + '</div>' +
+          '<button class="qbtn" id="photo-pick" type="button">اختار صورة</button>' +
+          (state.setupPhoto ? '<button class="qbtn" id="photo-clear" type="button">امسح</button>' : '') +
+        '</div>' +
+        '<input id="f-photo" type="file" accept="image/*" style="display:none">' +
         (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
         rememberBox() +
         '<button class="btn" id="do-setup">اعمل الحساب</button>' +
         '<p class="fine">كل حساب بيشوف بياناته هو بس — مفيش حد بيشوف بيانات حد.</p>' +
         '<button class="tiny" id="to-login" style="width:100%;margin-top:8px">عندي حساب بالفعل</button></div></div>';
     }
-    return '<div class="wrap"><h1>تسعيرة</h1><div class="card"><h2>تسجيل الدخول</h2>' +
-      field('رقم التليفون', 'luser', state.loginPhone, '01xxxxxxxxx', 'tel', 'tel') +
+    return '<div class="wrap"><h1>' + APPNAME + '</h1><div class="card"><h2>تسجيل الدخول</h2>' +
+      field('رقم التليفون / اسم المستخدم / الإيميل', 'lid', state.loginPhone, '01xxxxxxxxx أو اسم المستخدم أو الإيميل', 'text') +
       field('الباسورد', 'lpass', state.loginPass, '4 أو 6', 'password', 'numeric') +
       (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
       rememberBox() +
       '<button class="btn" id="do-login">دخول</button>' +
-      '<button class="tiny" id="to-setup" style="width:100%;margin-top:8px">مستخدم جديد</button>' + '</div></div>';
+      '<button class="tiny" id="to-setup" style="width:100%;margin-top:8px">تسجيل أول مرة</button>' + '</div></div>';
   }
+
+  // بحث عن الحساب بالرقم أو اسم المستخدم أو الإيميل
+  function findUser(idv) {
+    var s = String(idv || '').trim().toLowerCase();
+    var ph = phone(idv);
+    var us = users();
+    for (var i = 0; i < us.length; i++) {
+      var x = us[i];
+      if (ph && x.phone === ph) return x;
+      if (s && x.username && String(x.username).toLowerCase() === s) return x;
+      if (s && x.email && String(x.email).toLowerCase() === s) return x;
+    }
+    return null;
+  }
+  function unameOk(v) { return /^[A-Za-z0-9_.\u0621-\u064A]{3,20}$/.test(String(v || '').trim()); }
+  function emailOk(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim()); }
 
   function rememberBox() {
     return '<label class="rem"><input id="f-rem" type="checkbox"' + (state.remember ? ' checked' : '') + '><span>افتكرني على التليفون ده</span></label>';
@@ -978,8 +1004,12 @@
       var t = byId[id];
       return '<button class="topbtn' + (state.tab === id ? ' on' : '') + '" data-tab="' + id + '" aria-label="' + t[1] + '">' + (SHORT[id] || t[1]) + '</button>';
     }).join('') + '</div>';
+    var urow = state.user ? '<div class="userrow">' +
+      (state.user.photo ? '<img class="uav" src="' + esc(state.user.photo) + '" alt="">'
+        : '<span class="uav uavt">' + esc(String(state.user.username || state.user.name || '?').slice(0, 1)) + '</span>') +
+      '<span class="unm">' + esc(state.user.username || state.user.name || '') + '</span></div>' : '';
     var head = '<div class="wrap">' +
-      menu +
+      menu + urow +
       (state.shareMsg ? '<p class="sharemsg">' + esc(state.shareMsg) + '</p>' : '');
     var nav = '<nav class="bottomnav" style="display:none">' + BOT.map(function (id) {
       var t = byId[id];
@@ -1718,11 +1748,154 @@
       '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط المحفوظ — دوس «ضبط» فوق لو عايز تغيّره.</p>' +
       '</div>';
   }
+  // ---- نقل السجل بين المتصفح والتطبيق: نص واحد بيتنسخ ويتلزق ----
+  function b64enc(s) { return btoa(unescape(encodeURIComponent(s))); }
+  function b64dec(s) { return decodeURIComponent(escape(atob(s))); }
+  function bkObj(withPhotos) {
+    var d = getData();
+    var trips = (d.trips || []).map(function (t) {
+      var c = {};
+      Object.keys(t).forEach(function (k) { c[k] = t[k]; });
+      if (!withPhotos) { delete c.img1; delete c.img2; }
+      return c;
+    });
+    return { app: 'tas3ira', v: 1, at: Date.now(), fuel: d.fuel || {}, trips: trips, quotes: d.quotes || [] };
+  }
+  function bkText(withPhotos) { return 'TAS3IRA1:' + b64enc(JSON.stringify(bkObj(withPhotos))); }
+  function bkParse(txt) {
+    var s = String(txt || '').replace(/\s+/g, '');
+    if (!s) return null;
+    if (s.indexOf('TAS3IRA1:') === 0) { try { s = b64dec(s.slice(9)); } catch (e) { return null; } }
+    var o = null;
+    try { o = JSON.parse(s); } catch (e) { return null; }
+    if (!o || typeof o !== 'object') return null;
+    if (!Array.isArray(o.trips) && !o.fuel) return null;
+    return o;
+  }
+  // بيدمج من غير تكرار: نفس المشوار (نفس الرقم أو نفس العدادات والوقت) مايتكررش
+  function bkApply(txt) {
+    var o = bkParse(txt);
+    if (!o) return { ok: false, msg: 'النص مش مفهوم — اتأكد إنك نسخت النص كله من المتصفح وجرب تاني.' };
+    var d = getData();
+    if (!Array.isArray(d.trips)) d.trips = [];
+    var now = Date.now();
+    var have = {};
+    d.trips.forEach(function (t) {
+      if (t.id) have['i:' + t.id] = t;
+      have['k:' + String(t.odo1) + '|' + String(t.odo2) + '|' + String(t.ts)] = t;
+    });
+    var added = 0, filled = 0;
+    (o.trips || []).forEach(function (t) {
+      if (!t || typeof t !== 'object') return;
+      var k1 = t.id ? 'i:' + t.id : '';
+      var k2 = 'k:' + String(t.odo1) + '|' + String(t.odo2) + '|' + String(t.ts);
+      var cur = (k1 && have[k1]) || have[k2];
+      if (cur) {
+        if (!cur.img1 && t.img1) { cur.img1 = t.img1; filled++; }
+        if (!cur.img2 && t.img2) { cur.img2 = t.img2; filled++; }
+        if (!cur.det && t.det) { cur.det = t.det; filled++; }
+        return;
+      }
+      var c = {};
+      Object.keys(t).forEach(function (k) { c[k] = t[k]; });
+      if (!c.id) c.id = 'm' + now.toString(36) + Math.random().toString(36).slice(2, 6);
+      if (!c.ts) c.ts = now;
+      if (!c.upd) c.upd = now;
+      d.trips.push(c); added++;
+      if (c.id) have['i:' + c.id] = c;
+      have[k2] = c;
+    });
+    d.trips.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
+    if (o.fuel && typeof o.fuel === 'object') { d.fuel = JSON.parse(JSON.stringify(o.fuel)); d.fuelUpd = now; }
+    if (Array.isArray(o.quotes) && o.quotes.length) {
+      if (!Array.isArray(d.quotes)) d.quotes = [];
+      var q = {};
+      d.quotes.forEach(function (x) { if (x && x.id) q[x.id] = x; });
+      o.quotes.forEach(function (x) { if (x && x.id && !q[x.id]) { d.quotes.push(x); q[x.id] = x; } });
+    }
+    d.tripsUpd = now;
+    var st = persistData(d);
+    if (st === 'fail') return { ok: false, msg: 'مساحة التخزين مليانة — امسح صورة أو اتنين من السجل وجرب تاني.' };
+    return { ok: true, msg: 'تم ✓ اتنقل ' + added + ' رحلة' + (filled ? ' وكملنا ' + filled + ' تفصيلة/صورة ناقصة' : '') +
+      '، والسجل بقى فيه ' + d.trips.length + ' رحلة، والضبط بقى زي الضبط اللي في النسخة اللي نسختها.' };
+  }
+  function copyText(txt, cb) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { cb(true); }, function () { cb(false); });
+        return;
+      }
+    } catch (e) {}
+    cb(false);
+  }
+  function bkBox() {
+    return '<div class="bkbox">' +
+      '<p class="sh">نقل السجل من المتصفح للموبايل</p>' +
+      '<p class="fine" style="margin:0 0 8px">١) دوس «نسخ السجل» هنا. ٢) افتح «عدادي» على الموبايل وادخل السجل. ٣) دوس «استيراد السجل» والصق النص. المشاوير والضبط هيجيلوا زي ما هما.</p>' +
+      '<button class="btn alt" id="bk-copy" type="button">نسخ السجل</button>' +
+      '<button class="btn alt" id="bk-copy-img" type="button">نسخ السجل مع الصور</button>' +
+      '<button class="btn" id="bk-open" type="button">استيراد السجل</button>' +
+      (fuelMovedCount() > 0 ? '<p class="okmsg">رجّعنا ' + nfmt(fuelMovedCount()) + ' مشوار من سجلك القديم ✓</p>' : '') +
+      (state.bkMsg ? '<p class="okmsg">' + esc(state.bkMsg) + '</p>' : '') +
+      (state.bkText ? '<label class="field"><span>النص جاهز — لو مااتنسخش لوحده دوس عليه مطوّل واعمل «تحديد الكل» بعدين «نسخ»</span><textarea id="bk-out" rows="3" readonly>' + esc(state.bkText) + '</textarea></label>' : '') +
+      (state.bkOpen ? '<label class="field"><span>الصق النص هنا</span><textarea id="bk-in" rows="4" placeholder="الصق نص السجل اللي نسخته من المتصفح">' + esc(state.bkIn || '') + '</textarea></label>' +
+        '<button class="btn" id="bk-import" type="button">استورد</button>' +
+        (state.bkErr ? '<p class="err">' + esc(state.bkErr) + '</p>' : '') : '') +
+      (state.bkOk ? '<p class="okmsg">' + esc(state.bkOk) + '</p>' : '') +
+      '</div>';
+  }
+  // ---- ترحيل مشاوير «تسعيرة» القديمة ----
+  // قبل ما «تسعيرة» يبقى برنامج مستقل (v108) كان السجل بيتحفظ على مفتاح الحساب في «حسابي»
+  // (u:<id>:money)، ودلوقتي البرنامج بيقرا من u:tas3ira:money — فالترحيل بياخد المشاوير
+  // القديمة من أي مفتاح تاني وينقلها هنا مرة واحدة، من غير ما يمسح حاجة من مكانها.
+  function fuelMigrate() {
+    if (read('fuelmoved:' + state.user.id, null)) return 0;
+    var d = getData();
+    var have = {};
+    (d.trips || []).forEach(function (t) { if (t && t.id) have[t.id] = 1; });
+    var found = [], fuelOld = null, fuelOldUpd = -1, added = 0, tookFuel = false;
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf(P) !== 0) continue;
+        var rest = k.slice(P.length);
+        if (!/^u:.+:money$/.test(rest)) continue;
+        if (rest === dataKey(state.user.id)) continue;
+        var v = null;
+        try { v = JSON.parse(localStorage.getItem(k)); } catch (e) { continue; }
+        if (!v || typeof v !== 'object') continue;
+        if (Array.isArray(v.trips)) found = found.concat(v.trips);
+        if (v.fuel && typeof v.fuel === 'object' && num(v.fuelUpd) >= fuelOldUpd) { fuelOld = v.fuel; fuelOldUpd = num(v.fuelUpd); }
+      }
+    } catch (e) {}
+    found.forEach(function (t) {
+      if (!t || typeof t !== 'object') return;
+      if (t.id && have[t.id]) return;
+      var c = {};
+      Object.keys(t).forEach(function (kk) { c[kk] = t[kk]; });
+      if (!c.id) c.id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      if (!c.upd) c.upd = num(c.ts) || Date.now();
+      d.trips.push(c); have[c.id] = 1; added++;
+    });
+    if (added) d.trips.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
+    // الضبط: ناخده من القديم بس لو الحالي فاضي (مفيش سعر لتر أو مفيش كيلومترات)
+    if (fuelOld && (!d.fuel || !(num(d.fuel.price) > 0) || !(num(d.fuel.kml) > 0))) {
+      d.fuel = JSON.parse(JSON.stringify(fuelOld));
+      d.fuelUpd = Date.now();
+      tookFuel = true;
+    }
+    if (added || tookFuel) { d.tripsUpd = Date.now(); persistData(d); }
+    write('fuelmoved:' + state.user.id, { at: Date.now(), trips: added, fuel: tookFuel });
+    return added;
+  }
+  function fuelMovedCount() { var f = state.user ? read('fuelmoved:' + state.user.id, null) : null; return f && f.trips ? num(f.trips) : 0; }
+
   function fuelLogPage() {
     var head = '<div class="fhead"><div class="fheadbtns">' + backBtn() + '</div><h2>سجل المشاوير</h2></div>';
     return '<div class="card">' + head +
       '<p class="fine" style="margin:0 0 6px">كل رحلة بتتسجل هنا لما تدوس «رحلة جديدة» في الشاشة الرئيسية — بكل تفصيلها.</p>' +
       '<div id="trips">' + tripsHtml() + '</div>' +
+      bkBox() +
       '</div>';
   }
   function fuelSetSummary() {
@@ -2183,26 +2356,54 @@
   // ---- events ----
   function bindAuth() {
     var el;
-    if ((el = document.getElementById('f-name'))) el.oninput = function (e) { state.setupName = e.target.value; };
+    if ((el = document.getElementById('f-uname'))) el.oninput = function (e) { state.setupUser = e.target.value; };
+    if ((el = document.getElementById('f-email'))) el.oninput = function (e) { state.setupEmail = e.target.value; };
+    if ((el = document.getElementById('photo-pick'))) el.onclick = function () { var f = document.getElementById('f-photo'); if (f) f.click(); };
+    if ((el = document.getElementById('photo-clear'))) el.onclick = function () { state.setupPhoto = ''; render(); };
+    if ((el = document.getElementById('f-photo'))) el.onchange = function (e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      var fr = new FileReader();
+      fr.onload = function () {
+        var im = new Image();
+        im.onload = function () {
+          var sc = Math.min(1, 160 / Math.max(im.width || 160, im.height || 160));
+          var cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(im.width * sc)); cv.height = Math.max(1, Math.round(im.height * sc));
+          try { cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); } catch (e2) {}
+          try { state.setupPhoto = cv.toDataURL('image/jpeg', 0.8); } catch (e2) { state.setupPhoto = String(fr.result || ''); }
+          state.err = '';
+          render();
+        };
+        im.onerror = function () { state.err = 'مش قادر أقرا الصورة دي — جرّب صورة تانية.'; render(); };
+        im.src = String(fr.result || '');
+      };
+      fr.onerror = function () { state.err = 'مش قادر أقرا الملف ده.'; render(); };
+      fr.readAsDataURL(file);
+    };
     if ((el = document.getElementById('f-user'))) el.oninput = function (e) { state.setupPhone = e.target.value; };
     if ((el = document.getElementById('f-pass'))) el.oninput = function (e) { state.setupPass = e.target.value; };
     if ((el = document.getElementById('f-pass2'))) el.oninput = function (e) { state.setupPass2 = e.target.value; };
     if ((el = document.getElementById('f-rem'))) el.onchange = function (e) { state.remember = !!e.target.checked; };
-    if ((el = document.getElementById('f-luser'))) el.oninput = function (e) { state.loginPhone = e.target.value; };
+    if ((el = document.getElementById('f-lid'))) el.oninput = function (e) { state.loginPhone = e.target.value; };
     if ((el = document.getElementById('f-lpass'))) el.oninput = function (e) { state.loginPass = e.target.value; };
     var s = document.getElementById('do-setup');
     if (s) s.onclick = function () {
-      var name = state.setupName.trim(), u = phone(state.setupPhone), p = state.setupPass;
+      var un = String(state.setupUser || '').trim();
+      var u = phone(state.setupPhone), p = state.setupPass, em = String(state.setupEmail || '').trim();
+      if (!unameOk(un)) return fail('اسم المستخدم لازم 3 حروف على الأقل، حروف أو أرقام أو _ . من غير مسافات');
+      if (users().some(function (x) { return String(x.username || '').toLowerCase() === un.toLowerCase(); })) return fail('اسم المستخدم ده متاخد — اختار غيره');
       if (!u) return fail('اكتب رقم تليفون مصري صح (01xxxxxxxxx)');
       if (users().some(function (x) { return x.phone === u; })) return fail('الرقم ده عليه حساب — ادخل بيه');
+      if (em && !emailOk(em)) return fail('الإيميل مش مظبوط — صحّحه أو سيب الخانة فاضية');
       if (!passOk(p)) return fail('الباسورد لازم يكون 4 أو 6 أرقام');
       if (p !== state.setupPass2) return fail('الباسورد مش زي بعضه');
       var salt = uid();
       var h = hash(p, salt);
-      var user = { id: 'u' + Date.now().toString(36), name: name || u, phone: u, salt: salt, hash: h, role: 'owner', createdAt: Date.now() };
+      var user = { id: 'u' + Date.now().toString(36), username: un, name: un, phone: u, email: em, photo: state.setupPhoto || '', salt: salt, hash: h, role: 'owner', createdAt: Date.now() };
       var btn = document.getElementById('do-setup');
       if (btn) { btn.disabled = true; btn.textContent = 'بيتسجل...'; }
-      rpc('hs_signup', { p_phone: u, p_name: name, p_salt: salt, p_hash: h }).then(function (res) {
+      rpc('hs_signup', { p_phone: u, p_name: un, p_salt: salt, p_hash: h }).then(function (res) {
         if (res && res.ok === false && res.error === 'taken') {
           state.err = 'الرقم ده عليه حساب — ادخل بيه';
           render();
@@ -2213,6 +2414,7 @@
         setSession({ userId: user.id }, state.remember);
         state.user = user; state.err = '';
         var moved = migrate();
+        var fmoved = fuelMigrate();
         render();
         if (user.remote) syncPull().then(function () { render(); });
         if (moved) setTimeout(function () { alert('اتنقل ' + moved + ' حركة من مصاري'); }, 300);
@@ -2224,27 +2426,30 @@
     if (tl) tl.onclick = function () { state.mode = 'login'; state.err = ''; render(); };
     var l = document.getElementById('do-login');
     if (l) l.onclick = function () {
-      var u = phone(state.loginPhone), p = state.loginPass;
-      if (!u) return fail('اكتب رقم تليفون مصري صح (01xxxxxxxxx)');
-      var user = users().filter(function (x) { return x.phone === u; })[0];
+      var idv = String(state.loginPhone || '').trim(), p = state.loginPass;
+      if (!idv) return fail('اكتب رقم التليفون أو اسم المستخدم أو الإيميل');
+      var user = findUser(idv);
+      var u = phone(idv);
+      if (!user && !u) return fail('مفيش حساب بالاسم ده على الجهاز — لو أول مرة على الجهاز ده ادخل برقم التليفون');
       if (user && !user.stale && hash(p, user.salt) === user.hash) {
         setSession({ userId: user.id }, state.remember);
-        state.user = user; state.err = ''; render();
+        state.user = user; state.err = ''; fuelMigrate(); render();
         if (user.remote) syncPull().then(function () { render(); });
         return;
       }
       var btn = document.getElementById('do-login');
       if (btn) { btn.disabled = true; btn.textContent = 'بيدخل...'; }
+      if (!u) { state.err = 'الباسورد غلط'; render(); return; }
       rpc('hs_salt', { p_phone: u }).then(function (res) {
         if (!res || !res.ok) { state.err = 'الرقم أو الباسورد غلط'; render(); return; }
         var h = hash(p, res.salt);
         return rpc('hs_login', { p_phone: u, p_hash: h }).then(function (r2) {
           if (!r2 || !r2.ok) { state.err = 'الرقم أو الباسورد غلط'; render(); return; }
           var old = users().filter(function (x) { return x.phone === u; })[0];
-          var nu = { id: (old && old.id) || ('u' + Date.now().toString(36)), name: r2.name || u, phone: u, salt: res.salt, hash: h, role: 'owner', remote: r2.user_id, createdAt: (old && old.createdAt) || Date.now() };
+          var nu = { id: (old && old.id) || ('u' + Date.now().toString(36)), username: (old && old.username) || (phone(idv) ? '' : String(idv).trim().toLowerCase()), name: r2.name || (old && old.name) || u, phone: u, email: (old && old.email) || '', photo: (old && old.photo) || '', salt: res.salt, hash: h, role: 'owner', remote: r2.user_id, createdAt: (old && old.createdAt) || Date.now() };
           saveUsers(users().filter(function (x) { return x.phone !== u; }).concat([nu]));
           setSession({ userId: nu.id }, state.remember);
-          state.user = nu; state.err = ''; render();
+          state.user = nu; state.err = ''; fuelMigrate(); render();
           syncPull().then(function () { render(); });
         });
       });
@@ -2674,6 +2879,43 @@
     document.querySelectorAll('[data-tdel-confirm]').forEach(function (b) {
       b.onclick = function () { delTrip(b.getAttribute('data-tdel-confirm')); state.tDel = ''; render(); };
     });
+    // نسخ السجل / استيراد السجل
+    function bkShow(sel) { var ta = document.getElementById(sel); if (ta) { try { ta.focus(); ta.select(); } catch (e) {} } }
+    var bkC = document.getElementById('bk-copy');
+    if (bkC) bkC.onclick = function () {
+      state.bkText = bkText(false); state.bkMsg = ''; state.bkErr = '';
+      render(); bkShow('bk-out');
+      copyText(state.bkText, function (ok) {
+        state.bkMsg = ok ? 'اتنسخ ✓ — افتح «عدادي» على الموبايل والسجل واعمل «استيراد السجل» والصقه.' : 'النسخ التلقائي مرفوض من المتصفح — النص تحت جاهز، دوس عليه مطوّل وانسخه.';
+        render(); bkShow('bk-out');
+      });
+    };
+    var bkCI = document.getElementById('bk-copy-img');
+    if (bkCI) bkCI.onclick = function () {
+      state.bkText = bkText(true); state.bkMsg = ''; state.bkErr = '';
+      render(); bkShow('bk-out');
+      copyText(state.bkText, function (ok) {
+        state.bkMsg = ok ? 'اتنسخ مع الصور ✓ — النص كبير شوية، استنى ثانية وأنت بتلزقه.' : 'النسخ التلقائي مرفوض — النص تحت جاهز، دوس عليه مطوّل وانسخه.';
+        render(); bkShow('bk-out');
+      });
+    };
+    var bkO = document.getElementById('bk-open');
+    if (bkO) bkO.onclick = function () {
+      state.bkOpen = true; state.bkErr = ''; state.bkOk = ''; state.bkMsg = '';
+      render(); bkShow('bk-in');
+    };
+    var bkIn = document.getElementById('bk-in');
+    if (bkIn) bkIn.oninput = function (e) { state.bkIn = e.target.value; };
+    var bkI = document.getElementById('bk-import');
+    if (bkI) bkI.onclick = function () {
+      var el = document.getElementById('bk-in');
+      var txt = el ? el.value : (state.bkIn || '');
+      var r = bkApply(txt);
+      state.bkErr = r.ok ? '' : r.msg;
+      state.bkOk = r.ok ? r.msg : '';
+      if (r.ok) { state.bkIn = ''; state.bkOpen = false; state.bkText = ''; }
+      render();
+    };
     var backEl = document.getElementById('fuel-back');
     if (backEl) backEl.onclick = function () {
       if (state.fuelPage === 'set') { state.fuelDraft = null; state.fuelSaved = false; }
@@ -2865,11 +3107,16 @@
   }
 
   function boot() {
-    // «تسعيرة» برنامج مستقل: مفيش تسجيل دخول — البيانات على الجهاز نفسه
-    state.user = { id: 'tas3ira', name: 'تسعيرة', local: true };
+    // حساب واحد للبرنامجين: نفس نظام حسابات «حسابي» (Supabase) — والبيانات على الجهاز كمان
+    var s = session();
+    var u = null;
+    if (s) u = users().filter(function (x) { return x.id === s.userId; })[0] || null;
+    state.user = u || null;
     state.tab = 'fuel';
     state.remember = true;
+    if (state.user) { try { fuelMigrate(); } catch (e) {} }
     render();
+    if (state.user && state.user.remote) syncPull().then(function () { render(); });
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   }
   boot();
