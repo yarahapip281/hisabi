@@ -1617,26 +1617,24 @@
     fr.onerror = function () { state.odoErr = 'مش قادر أقرا الملف ده.'; render(); };
     fr.readAsDataURL(file);
   }
+  // سعر الكيلو الفعلي اللي بيساوي الإجمالي: بنزوده خانات عشرية لحد ما الضرب يطابق الإجمالي بالظبط
+  function fareRateText(total, km) {
+    var r = num(total) / num(km);
+    var trim = function (v, d) { var t = v.toFixed(d); t = t.replace(/0+$/, ''); t = t.replace(/\.$/, ''); return t; };
+    for (var d = 2; d <= 4; d++) {
+      var p2 = Math.pow(10, d);
+      var rr = Math.round(r * p2) / p2;
+      if (Math.abs(rr * num(km) - num(total)) < 0.005) return trim(rr, d);
+    }
+    return trim(r, 4);
+  }
   function fuelResHtml() {
     var c = fuelCalc();
     var hasKm = c.km > 0;
-    if (!hasKm) return '<p class="fine" style="margin:8px 0 0">اكتب «مشيت كام كيلو» فوق، ويظهر لك حساب الرحلة كامل هنا.</p>';
-    var row = function (lbl, val, add) {
-      return '<div class="frow' + (add ? ' addrow' : '') + '"><span>' + lbl + '</span><b>' + val + '</b></div>';
-    };
-    var rows = row('المسافة', nfmt(c.km) + ' كم');
-    if (c.hasRate) rows += row('تكلفة الكيلو', money(c.perKm) + ' ج.م');
-    if (c.perL > 0) rows += row('البنزين', money(r2(c.perL * c.km)) + ' ج.م');
-    if (c.oil > 0) rows += row('الزيت', money(r2(c.oil * c.km)) + ' ج.م');
-    if (c.tyre > 0) rows += row('الكاوتش', money(r2(c.tyre * c.km)) + ' ج.م');
-    if (c.maint > 0) rows += row('صيانة العربية', money(r2(c.maint * c.km)) + ' ج.م');
-    if (c.wash > 0) rows += row('نظافة العربية (بعد ' + nfmt(c.washKm) + ' كم)', '+' + money(c.wash) + ' ج.م', true);
-    if (c.xAdd > 0) rows += row('زيادة التسعيرة (' + (c.band === 'over' ? 'فوق ' : 'أقل من ') + nfmt(c.xKm) + ' كم)', '+' + money(c.xAdd) + ' ج.م', true);
-    var head = c.hasRate
-      ? '<div class="fare"><span>الفلوس كلها (' + nfmt(c.km) + ' كم × ' + money(c.perKm) + ')</span><b>' + money(c.total) + '</b><small>ج.م</small></div>'
-      : '<p class="fine" style="margin:8px 0 0">اضبط <b>سعر لتر البنزين</b> و<b>اللتر بيمشي كام كيلو</b> من «ضبط» عشان يظهر الإجمالي.</p>';
-    var tot = c.hasRate ? row('الإجمالي (' + nfmt(c.km) + ' كم)', money(c.total) + ' ج.م', true) : '';
-    return head + rows + tot;
+    if (!hasKm) return '<p class="fine" style="margin:8px 0 0">اكتب «مشيت كام كيلو» فوق، ويظهر لك حساب الرحلة هنا.</p>';
+    if (!c.hasRate) return '<p class="fine" style="margin:8px 0 0">اضبط <b>سعر لتر البنزين</b> و<b>اللتر بيمشي كام كيلو</b> من «ضبط» عشان يظهر الإجمالي.</p>';
+    var rate = fareRateText(c.total, c.km);
+    return '<div class="fare"><span>الفلوس كلها (' + nfmt(c.km) + ' كم × ' + rate + ')</span><b>' + money(c.total) + '</b><small>ج.م</small></div>';
   }
   function fuelView() {
     if (state.fuelPage === 'set') return fuelSetPage();
