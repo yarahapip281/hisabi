@@ -1150,13 +1150,22 @@
     return fuelMath(f, f.km);
   }
   // حاسبة صغيرة تحت الشاشة: بتقرأ الضبط المحفوظ بس، ومش بتحفظ الكيلومترات
-  function fuelQuick() { return fuelMath(getData().fuel || {}, state.fuelQkm); }
+  function fuelQuick() { return fuelMath(getData().fuel || {}, qKm()); }
   function qPlace() { return String(state.fuelQplace || '').trim(); }
+  function qUnit() { return state.fuelUnit === 'm' ? 'm' : 'km'; }
+  function qKm() {
+    var v = num(state.fuelQkm);
+    return qUnit() === 'm' ? v / 1000 : v;
+  }
+  function distLabel(v, unit) {
+    var x = num(v);
+    return nfmt(x) + ' ' + ((unit === 'm') ? 'متر' : 'كم');
+  }
   function fuelQuickHtml() {
     var c = fuelQuick();
     if (!c.ok) return '<span class="crescap">اضبط البنزين الأول من علامة الضبط فوق</span>';
-    if (!(c.km > 0)) return '<span class="crescap">اكتب المكان وكام كيلو</span><span class="cressub">وهتلاقي التكلفة هنا</span>';
-    return '<span class="crescap">' + (qPlace() ? esc(qPlace()) + ' — ' : '') + nfmt(c.km) + ' كم</span>' +
+    if (!(c.km > 0)) return '<span class="crescap">اكتب المكان والمسافة</span><span class="cressub">وهتلاقي التكلفة هنا</span>';
+    return '<span class="crescap">' + (qPlace() ? esc(qPlace()) + ' — ' : '') + distLabel(state.fuelQkm, qUnit()) + '</span>' +
       '<b>' + money(c.trip) + '</b><small>ج.م</small>' +
       '<span class="cressub">الكيلو ' + money(c.cost) + ' ج.م</span>' +
       '<span class="cressub">بنزين ' + nfmt(c.liters) + ' لتر</span>';
@@ -1167,7 +1176,7 @@
     return list.map(function (t) {
       var conf = state.tripDel === t.id;
       return '<div class="trow"><span class="tplace">' + esc(t.place || '') + '</span>' +
-        '<span class="tkm">' + nfmt(t.km) + ' كم</span>' +
+        '<span class="tkm">' + distLabel(t.dist === undefined ? t.km : t.dist, t.unit) + '</span>' +
         '<b>' + money(t.cost) + ' ج.م</b>' +
         (conf
           ? '<button class="tiny rowdel" data-tdel-confirm="' + esc(t.id) + '">تأكيد</button>'
@@ -1176,14 +1185,14 @@
   }
   function addTrip() {
     var c = fuelQuick();
-    var place = qPlace(), km = num(state.fuelQkm);
+    var place = qPlace(), dist = num(state.fuelQkm), unit = qUnit(), km = qKm();
     state.fqErr = '';
     state.fuelTripMsg = false;
     if (!place) { state.fqErr = 'اكتب المكان الأول.'; render(); return; }
-    if (!(km > 0)) { state.fqErr = 'اكتب كام كيلو.'; render(); return; }
+    if (!(km > 0)) { state.fqErr = 'اكتب المسافة (كيلو أو متر).'; render(); return; }
     if (!c.ok) { state.fqErr = 'اضبط البنزين الأول من علامة الضبط.'; render(); return; }
     var d = getData();
-    d.trips.push({ id: uid(), place: place, km: km, cost: r2(c.trip), perKm: r2(c.cost), liters: r2(c.liters), price: c.price, kml: c.kml, ts: Date.now(), upd: Date.now() });
+    d.trips.push({ id: uid(), place: place, dist: dist, unit: unit, km: km, cost: r2(c.trip), perKm: r2(c.cost), liters: r2(c.liters), price: c.price, kml: c.kml, ts: Date.now(), upd: Date.now() });
     d.fuelUpd = d.fuelUpd || Date.now();
     setData(d);
     state.fuelQplace = '';
@@ -1251,8 +1260,12 @@
     var calcBox = '<div class="fcalc"><p class="sh">احسب مشوارك</p>' +
         '<div class="calcrow">' +
           '<div class="calcfields">' +
-            field('المكان', 'fqplace', state.fuelQplace || '', 'مثال: المعادي', 'text') +
-            field('كام كيلو', 'fqkm', state.fuelQkm || '', 'مثال: 30', 'tel', 'numeric') +
+            field('المكان', 'fqplace', state.fuelQplace || '', 'مثال: الزقازيق', 'text') +
+            field(qUnit() === 'm' ? 'كام متر' : 'كام كيلو', 'fqkm', state.fuelQkm || '', qUnit() === 'm' ? 'مثال: 200' : 'مثال: 30', 'tel', 'numeric') +
+            '<div class="unitrow">' +
+              '<button type="button" class="ubtn' + (qUnit() === 'km' ? ' on' : '') + '" data-unit="km">كيلو</button>' +
+              '<button type="button" class="ubtn' + (qUnit() === 'm' ? ' on' : '') + '" data-unit="m">متر</button>' +
+            '</div>' +
           '</div>' +
           '<div class="calcres" id="fuelq">' + fuelQuickHtml() + '</div>' +
         '</div>' +
@@ -2151,6 +2164,16 @@
       var box = document.getElementById('fuelq');
       if (box) box.innerHTML = fuelQuickHtml();
     };
+    document.querySelectorAll('[data-unit]').forEach(function (b) {
+      b.onclick = function () {
+        var u = b.getAttribute('data-unit');
+        if (u === qUnit()) return;
+        state.fuelUnit = u;
+        state.fqErr = '';
+        state.fuelTripMsg = false;
+        render();
+      };
+    });
     var tripBtn = document.getElementById('fq-trip');
     if (tripBtn) tripBtn.onclick = function () { addTrip(); };
     document.querySelectorAll('[data-tdel]').forEach(function (b) {
