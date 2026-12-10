@@ -15,6 +15,12 @@
   function num(v) { var x = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(x) ? x : 0; }
   function money(n) { return num(n).toFixed(2); }
   function moneyS(n) { var s = money(n); return s.charAt(0) === '-' ? '\u2066' + s + '\u2069' : s; }
+  function netLine(net) {
+    var v = num(net);
+    return v < 0
+      ? '<p class="total">الصافي عليّا: ' + moneyS(v) + '\u00a0ج.م</p>'
+      : '<p class="total">الصافي: ' + moneyS(v) + '\u00a0ج.م</p>';
+  }
   function nfmt(n) { return String(Math.round(num(n) * 100) / 100); }
   function r2(n) { return Math.round(num(n) * 100) / 100; }
   function dn(ts) { var d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -935,7 +941,7 @@
       ['log', 'السجل', ico('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/>')],
       ['debt', 'الالتزامات', ico('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3 11h18"/>')],
       ['mem', 'تذكار', ico('<path d="M6 4h12v16l-6-4-6 4z"/>')],
-      ['qur', 'قرآن وأذكار', ico('<path d="M12 6c-2-1.4-4.6-1.6-7-1.2V19c2.4-.4 5-.2 7 1.2 2-1.4 4.6-1.6 7-1.2V4.8c-2.4-.4-5-.2-7 1.2z"/><path d="M12 6v14.2"/>')],
+      ['qur', 'قرآن', ico('<path d="M12 6c-2-1.4-4.6-1.6-7-1.2V19c2.4-.4 5-.2 7 1.2 2-1.4 4.6-1.6 7-1.2V4.8c-2.4-.4-5-.2-7 1.2z"/><path d="M12 6v14.2"/>')],
       ['fuel', 'البنزين', ico('<path d="M6 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16"/><path d="M4 21h13"/><path d="M15 9h2.5a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V9l-2.5-2.5"/><path d="M7 7h5"/>')]
     ];
     var dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>';
@@ -945,7 +951,7 @@
       '<button type="button" data-act="logout" class="danger">تسجيل الخروج</button>' +
       '</div>' : '';
     var TOP = ['log', 'debt', 'mem', 'qur', 'fuel'], BOT = ['home', 'out', 'in', 'bal'];
-    var SHORT = { log: 'السجل', debt: 'التزامات', mem: 'تذكار', qur: 'قرآن وأذكار', fuel: 'البنزين' };
+    var SHORT = { log: 'السجل', debt: 'التزامات', mem: 'تذكار', qur: 'قرآن', fuel: 'البنزين' };
     var byId = {}; tabs.forEach(function (t) { byId[t[0]] = t; });
     var topnav = '<div class="topnav">' + TOP.map(function (id) {
       var t = byId[id];
@@ -1750,7 +1756,10 @@
         return '<small style="display:block;margin-top:3px;font-size:11.5px;color:#6b7280">' + label + ' · مش مسجل</small>';
       }
       var exp = bucketAsOf(day, k), dl = diffOf(v, exp);
-      return '<small style="display:block;margin-top:3px;font-size:11.5px;color:#4b5563">' + label + ' · معايا <b>' + money(v) + '</b> · المفروض ' + moneyS(exp) + ' · <b style="color:' + dl.color + '">' + esc(dl.text) + '</b></small>';
+      var dtag = num(exp) < 0
+        ? '<b style="color:' + dl.color + '">الفرق ' + moneyS(num(v) - num(exp)) + '\u00a0ج.م</b>'
+        : '<b style="color:' + dl.color + '">' + esc(dl.text) + '</b>';
+      return '<small style="display:block;margin-top:3px;font-size:11.5px;color:#4b5563">' + label + ' · معايا <b>' + money(v) + '</b> · المفروض ' + moneyS(exp) + ' · ' + dtag + '</small>';
     }).join('');
     return '<div class="row" style="display:block">' + head + lines + '</div>';
   }
@@ -1950,7 +1959,7 @@
     return '<div class="card"><h2>الالتزامات والديون</h2>' + notifBox('debt') +
       block('me', 'عليّا', me, totalSide('me')) +
       block('them', 'ليّا', them, totalSide('them')) +
-      '<p class="total">الصافي: ' + moneyS(totalSide('them') - totalSide('me')) + '\u00a0ج.م</p>' +
+      netLine(totalSide('them') - totalSide('me')) +
       form + '</div>';
   }
 
