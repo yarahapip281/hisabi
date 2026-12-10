@@ -1353,14 +1353,23 @@
     var NAT = null;
     try { NAT = (window.NativeNotify && window.NativeNotify.saveImage) ? window.NativeNotify : null; } catch (e) { NAT = null; }
     if (NAT) {
-      var rr = '';
-      try { rr = String(NAT.saveImage(state.quoteImg, fname) || ''); } catch (e) { rr = 'err:' + e; }
-      if (rr.indexOf('ok') === 0) {
-        state.qNote = 'الصورة اتحفظت في صور تليفونك جوّه فولدر «حسابي».';
-        render();
+      try {
+        var rd = new FileReader();
+        rd.onload = function () {
+          var rr = '';
+          try { rr = String(NAT.saveImage(String(rd.result || ''), fname) || ''); } catch (e) { rr = 'err:' + e; }
+          if (rr.indexOf('ok') === 0) {
+            state.qNote = 'الصورة اتحفظت في صور تليفونك جوّه فولدر «حسابي».';
+            state.qErr = '';
+          } else {
+            state.qErr = 'مش عارف أحفظها في الصور (' + rr + ') — جرّب تاني.';
+          }
+          render();
+        };
+        rd.onerror = function () { state.qErr = 'مش قادر أقرا الصورة — جرّب تاني.'; render(); };
+        rd.readAsDataURL(state.quoteBlob);
         return;
-      }
-      state.qNote = 'مش عارف أحفظها في الصور (' + rr + ') — جرّب تاني.';
+      } catch (e) {}
     }
     try { canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { canShare = false; }
     if (canShare) {
