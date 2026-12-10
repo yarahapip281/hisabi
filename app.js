@@ -1383,6 +1383,61 @@
     fr.onerror = function () { state.qErr = 'مش قادر أقرا الملف ده.'; render(); };
     fr.readAsDataURL(file);
   }
+  function odoNum(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
+  function odoCalc() {
+    var a = odoNum(state.odo1), b = odoNum(state.odo2);
+    if (!a || !b) return { ok: false, why: 'empty' };
+    var na = num(a), nb = num(b);
+    if (nb <= na) return { ok: false, why: 'order' };
+    return { ok: true, km: Math.round((nb - na) * 100) / 100 };
+  }
+  function odoNote(msg, isErr) {
+    var ok = document.getElementById('odo-msg'), er = document.getElementById('odo-err');
+    if (ok) { ok.textContent = isErr ? '' : (msg || ''); ok.style.display = (!isErr && msg) ? '' : 'none'; }
+    if (er) { er.textContent = isErr ? (msg || '') : ''; er.style.display = (isErr && msg) ? '' : 'none'; }
+  }
+  function odoApply() {
+    var c = odoCalc();
+    if (!c.ok) {
+      if (c.why === 'order' && odoNum(state.odo1) && odoNum(state.odo2)) odoNote('عداد النهاية لازم يكون أكبر من عداد البداية.', true);
+      else odoNote('', false);
+      return false;
+    }
+    var d = getData();
+    if (!d.fuel || typeof d.fuel !== 'object') d.fuel = {};
+    d.fuel.km = String(c.km);
+    d.fuelUpd = Date.now();
+    setData(d);
+    var el = document.getElementById('f-fkm');
+    if (el) el.value = String(c.km);
+    var box = document.getElementById('fuelres');
+    if (box) box.innerHTML = fuelResHtml();
+    odoNote('المسافة: ' + nfmt(c.km) + ' كم — اتحسبت لوحدها.', false);
+    return true;
+  }
+  function odoPhoto(which, file) {
+    if (!file) return;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        var sc = Math.min(1, 900 / im.width);
+        var cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(im.width * sc));
+        cv.height = Math.max(1, Math.round(im.height * sc));
+        try { cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); } catch (e) {}
+        var url = '';
+        try { url = cv.toDataURL('image/jpeg', 0.72); } catch (e) { url = String(fr.result || ''); }
+        if (which === 1) state.odo1Img = url; else state.odo2Img = url;
+        render();
+        odoNote('الصورة اتعلقت — بص على الأرقام واكتبها في الخانة. (قراءة الرقم من الصورة مش مضمونة في المتصفح)', false);
+      };
+      im.onerror = function () { state.odoErr = 'مش قادر أقرا الصورة دي — جرّب صورة تانية.'; render(); };
+      im.src = String(fr.result || '');
+    };
+    fr.onerror = function () { state.odoErr = 'مش قادر أقرا الملف ده.'; render(); };
+    fr.readAsDataURL(file);
+  }
   function fuelResHtml() {
     var c = fuelCalc();
     if (!c.ok) return '<p class="fine" style="margin:8px 0 0">لسه محتاج تضبط سعر اللتر وكام كيلو العربية بتمشي في اللتر — دوس علامة الضبط فوق.</p>';
@@ -1413,7 +1468,26 @@
       '<button class="qbtn" id="fuel-go-set" type="button">' + GEAR_ICO + ' ضبط</button>' +
       '<button class="qbtn" id="quote-btn" type="button">تسعيرة</button>' +
       '</div><h2>حساب البنزين</h2></div>';
+    var odoA = state.odo1 === undefined ? String(f.odo1 || '') : state.odo1;
+    var odoB = state.odo2 === undefined ? String(f.odo2 || '') : state.odo2;
+    var odo = '<p class="sh" style="margin-top:12px">عداد العربية</p>' +
+      '<div class="qrow">' +
+        '<label class="field"><span>عداد البداية</span><input id="f-odo1" type="tel" inputmode="numeric" value="' + esc(odoA) + '" placeholder="مثال: 1000"></label>' +
+        '<label class="field"><span>عداد النهاية</span><input id="f-odo2" type="tel" inputmode="numeric" value="' + esc(odoB) + '" placeholder="مثال: 1500"></label>' +
+      '</div>' +
+      '<div class="odorow">' +
+        '<button class="qbtn" id="odo1-cam" type="button">📷 عداد البداية</button>' +
+        '<button class="qbtn" id="odo2-cam" type="button">📷 عداد النهاية</button>' +
+      '</div>' +
+      '<input id="odo1-file" type="file" accept="image/*" style="display:none">' +
+      '<input id="odo2-file" type="file" accept="image/*" style="display:none">' +
+      (state.odo1Img ? '<div class="odoshot"><img src="' + state.odo1Img + '" alt="عداد البداية"><button class="qbtn" id="odo1-clear" type="button">مسح صورة البداية</button></div>' : '') +
+      (state.odo2Img ? '<div class="odoshot"><img src="' + state.odo2Img + '" alt="عداد النهاية"><button class="qbtn" id="odo2-clear" type="button">مسح صورة النهاية</button></div>' : '') +
+      '<p class="okmsg" id="odo-msg" style="display:none"></p>' +
+      '<p class="err" id="odo-err" style="display:none"></p>' +
+      '<p class="fine" style="margin:8px 0 0">المسافة = عداد النهاية − عداد البداية، وبتتكتب لوحدها في «مشيت كام كيلو» — وتقدر تعدّلها بإيدك في أي وقت.</p>';
     return '<div class="card">' + head +
+      odo +
       field('مشيت كام كيلو؟', 'fkm', f.km, 'مثال: 15', 'tel', 'numeric') +
       '<div id="fuelres">' + fuelResHtml() + '</div>' +
       (state.fuelSaved ? '<p class="okmsg">الضبط اتحفظ ✓</p>' : '') +
@@ -2349,6 +2423,31 @@
         }
         var box = document.getElementById('fuelres');
         if (box) box.innerHTML = fuelResHtml();
+      };
+    });
+    ['odo1', 'odo2'].forEach(function (id) {
+      var el = document.getElementById('f-' + id);
+      if (!el) return;
+      el.oninput = function () {
+        if (id === 'odo1') state.odo1 = el.value; else state.odo2 = el.value;
+        var d = getData();
+        if (!d.fuel || typeof d.fuel !== 'object') d.fuel = {};
+        d.fuel[id] = odoNum(el.value);
+        write(dataKey(state.user.id), d);
+        clearTimeout(fsave);
+        fsave = setTimeout(function () { var dd = getData(); dd.fuelUpd = Date.now(); setData(dd); }, 900);
+        odoApply();
+      };
+    });
+    [1, 2].forEach(function (n) {
+      var cam = document.getElementById('odo' + n + '-cam');
+      var fi = document.getElementById('odo' + n + '-file');
+      if (cam && fi) cam.onclick = function () { fi.click(); };
+      if (fi) fi.onchange = function () { odoPhoto(n, this.files && this.files[0]); };
+      var cl = document.getElementById('odo' + n + '-clear');
+      if (cl) cl.onclick = function () {
+        if (n === 1) state.odo1Img = ''; else state.odo2Img = '';
+        render();
       };
     });
     var qPl = document.getElementById('f-qplace');

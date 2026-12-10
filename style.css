@@ -203,3 +203,8 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 .homepage{cursor:pointer;border:1px solid #e3ede6;border-radius:14px;background:#fffdf7;padding:10px 8px;margin:6px 0}
 .homepage .mus7af{font-size:19px;line-height:2.1}
 .btn.alt{background:#eef4ef;color:#215c40;border:1px solid #cfe3d6}
+.odorow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.odorow .qbtn{flex:1 1 0;justify-content:center;min-height:40px}
+.odoshot{margin-top:10px}
+.odoshot img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #cfe3d6}
+.odoshot .qbtn{margin-top:6px}
