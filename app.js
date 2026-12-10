@@ -47,7 +47,7 @@
 
   // ---- data ----
   function dataKey(id) { return 'u:' + id + ':money'; }
-  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0, last: 0 }; if (!d.fuel || typeof d.fuel !== 'object') d.fuel = { price: 23, kml: '', oilPrice: 1500, oilKm: 4000, tyrePrice: 0, tyreKm: 0, maintPrice: 1000, maintKm: 1000, cleanPrice: 0, cleanKm: 0, km: '' };
+  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!Array.isArray(d.quotes)) d.quotes = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0, last: 0 }; if (!d.fuel || typeof d.fuel !== 'object') d.fuel = { price: 23, kml: '', oilPrice: 1500, oilKm: 4000, tyrePrice: 0, tyreKm: 0, maintPrice: 1000, maintKm: 1000, cleanPrice: 0, cleanKm: 0, km: '' };
     else {
       if (d.fuel.oilPrice === undefined) d.fuel.oilPrice = 1500;
       if (d.fuel.oilKm === undefined) d.fuel.oilKm = 4000;
@@ -303,8 +303,8 @@
   // لو نفس السجل اتعدل في مكانين: الأحدث بالتوقيت (upd) هو اللي يكسب.
   // المحذوف بيتسجل في tomb — وأي جهاز قديم بيسحب الأول، فمايقدرش يرجّعه.
   function mergeState(a, b) {
-    var out = { items: [], debts: [], notes: [], counts: [], tomb: {} };
-    var idx = { items: {}, debts: {}, notes: {}, counts: {} };
+    var out = { items: [], debts: [], notes: [], counts: [], quotes: [], tomb: {} };
+    var idx = { items: {}, debts: {}, notes: {}, counts: {}, quotes: {} };
     function add(kind, x, isRemote) {
       if (!x || !x.id) return;
       var cur = idx[kind][x.id];
@@ -314,12 +314,12 @@
     }
     [a, b].forEach(function (st) {
       if (!st || typeof st !== 'object') return;
-      ['items', 'debts', 'notes', 'counts'].forEach(function (kind) {
+      ['items', 'debts', 'notes', 'counts', 'quotes'].forEach(function (kind) {
         (Array.isArray(st[kind]) ? st[kind] : []).forEach(function (x) { add(kind, x, st === b); });
       });
       Object.keys(st.tomb || {}).forEach(function (k) { out.tomb[k] = Math.max(num(out.tomb[k] || 0), num(st.tomb[k] || 0)); });
     });
-    ['items', 'debts', 'notes', 'counts'].forEach(function (kind) {
+    ['items', 'debts', 'notes', 'counts', 'quotes'].forEach(function (kind) {
       Object.keys(idx[kind]).forEach(function (id) {
         var x = idx[kind][id].v;
         if (out.tomb[id] && num(out.tomb[id]) >= num(x.upd || x.ts || 0)) return;
@@ -327,6 +327,7 @@
       });
     });
     out.items.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
+    out.quotes.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
     // الإعدادات (إشعارات/وِرد) بتتزامن كمان — الأحدث تعديل هو اللي يكسب
     ['nset', 'wird', 'fuel'].forEach(function (k) {
       var ka = num(a && a[k + 'Upd'] || 0), kb = num(b && b[k + 'Upd'] || 0);
@@ -1149,38 +1150,47 @@
     return fuelMath(f, f.km);
   }
   // حاسبة صغيرة تحت الشاشة: بتقرأ الضبط المحفوظ بس، ومش بتحفظ الكيلومترات
-  function fuelQuick() { return fuelMath(getData().fuel || {}, qKm()); }
-  function distLabel(v, unit) {
-    var x = num(v);
-    return nfmt(x) + ' ' + ((unit === 'm') ? 'متر' : 'كم');
+  function quoteCalc() { return fuelMath(getData().fuel || {}, num(state.quoteKm)); }
+  function quotePriceText() {
+    var c = quoteCalc();
+    if (!c.ok) return '';
+    if (!(c.km > 0)) return '';
+    return money(c.trip) + ' ج.م';
   }
-  // خانة «تسعيرة»: بيكتب المكان والمسافة مع بعض — «الزقازيق 200» أو «الزقازيق 200 متر»
-  function parseQuote(txt) {
-    var s = String(txt || '').trim();
-    var m = s.match(/([0-9]+(?:[.,][0-9]+)?)/);
-    if (!m) return { place: s, dist: 0, unit: 'km', km: 0 };
-    var n = num(m[1]);
-    var rest = s.slice(m.index + m[1].length);
-    var head = s.slice(0, m.index);
-    var isM = /متر/.test(rest) || /(^|[\s0-9])م([\s]|$)/.test(rest);
-    var unit = isM ? 'm' : 'km';
-    var place = (head + ' ' + rest.replace(/متر|كيلو|كم|(^|[\s0-9])م([\s]|$)/g, ' ')).replace(/\s+/g, ' ').trim();
-    return { place: place, dist: n, unit: unit, km: isM ? n / 1000 : n };
+  function quotesHtml() {
+    var list = (getData().quotes || []).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    if (!list.length) return '<p class="fine" style="margin:6px 0 0">لسه مفيش تسعيرات محفوظة — اكتب المكان والكيلومترات ودوس «حفظ».</p>';
+    return list.map(function (t) {
+      var conf = state.qDel === t.id;
+      return '<div class="qitem"><span class="qn">' + esc(t.place || '') + '</span>' +
+        '<span class="qk">' + nfmt(t.km) + ' كم</span>' +
+        '<b>' + money(t.cost) + ' ج.م</b>' +
+        (conf
+          ? '<button class="tiny rowdel" data-qdel-confirm="' + esc(t.id) + '">تأكيد</button>'
+          : '<button class="tiny" data-qdel="' + esc(t.id) + '" aria-label="حذف">🗑️</button>') + '</div>';
+    }).join('');
   }
-  function fuelQuick() {
-    var p = parseQuote(state.fuelQuote);
-    var c = fuelMath(getData().fuel || {}, p.km);
-    c.place = p.place; c.dist = p.dist; c.unit = p.unit;
-    return c;
+  function addQuote() {
+    var c = quoteCalc();
+    var place = String(state.quotePlace || '').trim(), km = num(state.quoteKm);
+    state.qErr = '';
+    state.qMsg = false;
+    if (!place) { state.qErr = 'اكتب المكان الأول.'; render(); return; }
+    if (!(km > 0)) { state.qErr = 'اكتب كام كيلو.'; render(); return; }
+    if (!c.ok) { state.qErr = 'اضبط البنزين الأول من علامة الضبط.'; render(); return; }
+    var d = getData();
+    d.quotes.push({ id: uid(), place: place, km: km, cost: r2(c.trip), perKm: r2(c.cost), liters: r2(c.liters), price: c.price, kml: c.kml, ts: Date.now(), upd: Date.now() });
+    setData(d);
+    state.quotePlace = '';
+    state.quoteKm = '';
+    state.qMsg = true;
+    render();
   }
-  function fuelQuickHtml() {
-    var c = fuelQuick();
-    if (!c.ok) return '<span class="crescap">اضبط البنزين الأول من علامة الضبط فوق</span>';
-    if (!(c.km > 0)) return '<span class="crescap">اكتب المكان والمسافة</span><span class="cressub">مثال: الزقازيق 200</span>';
-    return '<span class="crescap">' + (c.place ? esc(c.place) + ' — ' : '') + distLabel(c.dist, c.unit) + '</span>' +
-      '<b>' + money(c.trip) + '</b><small>ج.م</small>' +
-      '<span class="cressub">الكيلو ' + money(c.cost) + ' ج.م</span>' +
-      '<span class="cressub">بنزين ' + nfmt(c.liters) + ' لتر</span>';
+  function delQuote(id) {
+    var d = getData();
+    d.quotes = (d.quotes || []).filter(function (t) { return t.id !== id; });
+    d.tomb[id] = Date.now();
+    setData(d);
   }
   function fuelResHtml() {
     var c = fuelCalc();
@@ -1205,7 +1215,11 @@
     var open = state.fuelOpen === undefined ? !(num(saved.kml) > 0) : !!state.fuelOpen;
     var f = (open && state.fuelDraft) ? state.fuelDraft : saved;
     var gearIco = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>';
-    var head = '<div class="fhead"><h2>حساب البنزين</h2><button class="gear' + (open ? ' on' : '') + '" id="fuel-gear" type="button" data-fopen="' + (open ? '1' : '0') + '" aria-label="ضبط حساب البنزين" aria-expanded="' + (open ? 'true' : 'false') + '">' + gearIco + '</button></div>';
+    var qOpen = !!state.quoteOpen;
+    var head = '<div class="fhead"><div class="fheadbtns">' +
+      '<button class="gear' + (open ? ' on' : '') + '" id="fuel-gear" type="button" data-fopen="' + (open ? '1' : '0') + '" aria-label="ضبط حساب البنزين" aria-expanded="' + (open ? 'true' : 'false') + '">' + gearIco + '</button>' +
+      '<button class="qbtn' + (qOpen ? ' on' : '') + '" id="quote-btn" type="button" aria-expanded="' + (qOpen ? 'true' : 'false') + '">تسعيرة</button>' +
+      '</div><h2>حساب البنزين</h2></div>';
     var settings = open ? '<div class="fset"><p class="ttl" style="margin:2px 0 6px">الضبط</p>' +
         field('سعر البنزين للتر (ج.م)', 'fprice', f.price, '23', 'tel', 'numeric') +
         field('اللتر بيمشي كام كيلو', 'fkml', f.kml, 'مثال: 12', 'tel', 'numeric') +
@@ -1233,16 +1247,19 @@
         '<p class="fine" style="margin:4px 0 0">التعديلات متتحفظش غير لما تدوس «حفظ».</p>' +
         '<button class="btn" id="fuel-save" type="button">حفظ</button>' +
         '<button class="tiny" id="fuel-close" type="button" style="width:100%;margin-top:8px">قفل الضبط</button></div>' : '';
-    var calcBox = '<div class="fcalc">' +
-        '<div class="calcrow">' +
-          '<div class="calcfields">' +
-            field('تسعيرة', 'fquote', state.fuelQuote || '', 'مثال: الزقازيق 200', 'text') +
-          '</div>' +
-          '<div class="calcres" id="fuelq">' + fuelQuickHtml() + '</div>' +
+    var quoteBox = qOpen ? '<div class="fset qset"><p class="ttl" style="margin:2px 0 6px">تسعيرة</p>' +
+        field('المكان', 'qplace', state.quotePlace || '', 'مثال: الزقازيق', 'text') +
+        field('كام كيلو', 'qkm', state.quoteKm || '', 'مثال: 30', 'tel', 'numeric') +
+        '<div class="qrow">' +
+          '<label class="field"><span>التسعيرة</span><input id="f-qprice" type="text" readonly value="' + esc(quotePriceText()) + '" placeholder="بتطلع لوحدها"></label>' +
+          '<button class="btn qsave" id="quote-save" type="button">حفظ</button>' +
         '</div>' +
-        '<p class="fine" style="margin:6px 0 0">المسافة بالكيلو، ولو بالأمتار اكتب «متر» بعد الرقم — مثال: الزقازيق 200 متر.</p>' +
-      '</div>';
-    return '<div class="card">' + head + settings + calcBox +
+        (state.qErr ? '<p class="err">' + esc(state.qErr) + '</p>' : '') +
+        (state.qMsg ? '<p class="okmsg">التسعيرة اتحفظت ✓</p>' : '') +
+        '<p class="sh" style="margin-top:10px">التسعيرات المحفوظة</p>' +
+        '<div id="quotes">' + quotesHtml() + '</div>' +
+        '<button class="tiny" id="quote-close" type="button" style="width:100%;margin-top:8px">قفل</button></div>' : '';
+    return '<div class="card">' + head + quoteBox + settings +
       field('مشيت كام كيلو؟', 'fkm', f.km, 'مثال: 15', 'tel', 'numeric') +
       '<div id="fuelres">' + fuelResHtml() + '</div>' +
       (state.fuelSaved ? '<p class="okmsg">الضبط اتحفظ ✓</p>' : '') +
@@ -2125,12 +2142,34 @@
         if (box) box.innerHTML = fuelResHtml();
       };
     });
-    var qEl = document.getElementById('f-fquote');
-    if (qEl) qEl.oninput = function () {
-      state.fuelQuote = qEl.value;
-      var box = document.getElementById('fuelq');
-      if (box) box.innerHTML = fuelQuickHtml();
+    var qBtn = document.getElementById('quote-btn');
+    if (qBtn) qBtn.onclick = function () {
+      if (state.quoteOpen) return;
+      state.quoteOpen = true; state.qMsg = false; state.qErr = '';
+      render();
     };
+    var qClose = document.getElementById('quote-close');
+    if (qClose) qClose.onclick = function () { state.quoteOpen = false; state.qErr = ''; render(); };
+    var qPl = document.getElementById('f-qplace');
+    if (qPl) qPl.oninput = function () { state.quotePlace = qPl.value; };
+    var qKmEl = document.getElementById('f-qkm');
+    if (qKmEl) qKmEl.oninput = function () {
+      state.quoteKm = qKmEl.value;
+      var pf = document.getElementById('f-qprice');
+      if (pf) pf.value = quotePriceText();
+    };
+    var qSave = document.getElementById('quote-save');
+    if (qSave) qSave.onclick = function () { addQuote(); };
+    document.querySelectorAll('[data-qdel]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-qdel');
+        state.qDel = id; render();
+        setTimeout(function () { if (state.qDel === id) { state.qDel = ''; render(); } }, 5000);
+      };
+    });
+    document.querySelectorAll('[data-qdel-confirm]').forEach(function (b) {
+      b.onclick = function () { delQuote(b.getAttribute('data-qdel-confirm')); state.qDel = ''; render(); };
+    });
     if ((el = document.getElementById('home-wird'))) el.onclick = openFromHome;
     if ((el = document.getElementById('home-wird-page'))) el.onclick = openFromHome;
     if ((el = document.getElementById('home-wird-open'))) el.onclick = openFromHome;
