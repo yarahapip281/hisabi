@@ -1517,7 +1517,6 @@
     var row = function (lbl, val) { return '<div class="trow tdet"><span>' + lbl + '</span><b>' + val + '</b></div>'; };
     var h = row('المسافة', nfmt(d.km) + ' كم');
     if (d.perKm > 0) h += row('سعر الكيلو', money(d.perKm) + ' ج.م');
-    if (d.fuel > 0) h += row('بنزين المشوار', money(d.fuel) + ' ج.م');
     if (d.oil > 0) h += row('الزيت', money(d.oil) + ' ج.م');
     if (d.tyre > 0) h += row('الكاوتش', money(d.tyre) + ' ج.م');
     if (d.maint > 0) h += row('صيانة العربية', money(d.maint) + ' ج.م');
@@ -1697,19 +1696,14 @@
   }
   function fuelSetSummary() {
     var f = state.fuelDraft || getData().fuel || {};
-    var price = num(f.price), kml = num(f.kml);
     var miss = [];
-    if (!(price > 0)) miss.push('سعر اللتر');
-    if (!(kml > 0)) miss.push('اللتر بيمشي كام كيلو');
-    var perL = price > 0 ? price : 0;
     var oil = num(f.oilKm) > 0 ? num(f.oilPrice) / num(f.oilKm) : 0;
     var tyre = num(f.tyreKm) > 0 ? num(f.tyrePrice) / num(f.tyreKm) : 0;
     var maint = num(f.maintKm) > 0 ? num(f.maintPrice) / num(f.maintKm) : 0;
     var washPrice = num(f.cleanPrice), washKm = num(f.cleanKm);
-    var perKm = (price > 0 && kml > 0) ? (price / kml + oil + tyre + maint) : 0;
+    var perKm = (oil + tyre + maint) > 0 ? (oil + tyre + maint) : 0;
     var sell = num(f.perKm);
     var out = '<div class="fsum">';
-    if (price > 0) out += '<div class="frow"><span>اللتر بيوقف عليك</span><b>' + money(perL) + ' ج.م</b></div>';
     if (perKm > 0) out += '<div class="frow"><span>الكيلو بيوقف عليك</span><b>' + money(perKm) + ' ج.م</b></div>';
     if (sell > 0) out += '<div class="frow addrow"><span>سعر الكيلو اللي بتبيعه</span><b>' + money(sell) + ' ج.م</b></div>';
     if (washPrice > 0 && washKm > 0) out += '<div class="frow"><span>غسيل بعد ' + nfmt(washKm) + ' كم</span><b>' + money(washPrice) + ' ج.م</b></div>';
@@ -1722,11 +1716,9 @@
     var f = state.fuelDraft || getData().fuel || {};
     var head = '<div class="fhead"><div class="fheadbtns">' + backBtn() + '</div><h2>ضبط البنزين</h2></div>';
     return '<div class="card">' + head +
-      field('سعر البنزين للتر (ج.م)', 'fprice', f.price, '23', 'tel', 'numeric') +
-      field('اللتر بيمشي كام كيلو', 'fkml', f.kml, 'مثال: 12', 'tel', 'numeric') +
       '<p class="sh">سعر الكيلو اللي بتبيعه</p>' +
       field('سعر الكيلو (ج.م) — اللي بتاخده على الكيلو', 'fperkm', f.perKm, 'مثال: 7', 'tel', 'numeric') +
-      '<p class="fine" style="margin:6px 0 0">لو سيبته فاضي، البرنامج بيحسبه من سعر اللتر والزيت والصيانة.</p>' +
+      '<p class="fine" style="margin:6px 0 0">ده السعر اللي بتاخده على الكيلو — هو اللي بيتحسب عليه «الفلوس كلها».</p>' +
       '<p class="sh">غيار الزيت</p>' +
       '<div class="fpair">' +
         field('الغيار بكام (ج.م)', 'foilprice', f.oilPrice, '1500', 'tel', 'numeric') +
