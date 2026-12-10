@@ -1574,26 +1574,10 @@
     odoNote('المسافة: ' + nfmt(c.km) + ' كم — اتحسبت لوحدها.', false);
     return true;
   }
-  function syncTripBtn() {
-    var box = document.getElementById('fuelres');
-    if (!box || !box.parentNode) return;
-    var has = !!document.getElementById('trip-new');
-    var need = odoCalc().ok;
-    if (need && !has) {
-      var b = document.createElement('button');
-      b.className = 'btn'; b.id = 'trip-new'; b.type = 'button';
-      b.style.marginTop = '10px'; b.textContent = 'رحلة جديدة';
-      b.onclick = newTrip;
-      box.parentNode.insertBefore(b, box.nextSibling);
-    } else if (!need && has) {
-      var el = document.getElementById('trip-new');
-      if (el && el.parentNode) el.parentNode.removeChild(el);
-    }
-  }
+  function syncTripBtn() {}
   function newTrip() {
     var c = odoCalc();
-    if (!c.ok) return;
-    logTrip(odoNum(state.odo1), odoNum(state.odo2), c.km);
+    if (c.ok) logTrip(odoNum(state.odo1), odoNum(state.odo2), c.km);
     var dd = getData();
     if (!dd.fuel || typeof dd.fuel !== 'object') dd.fuel = {};
     delete dd.fuel.odo1; delete dd.fuel.odo2; delete dd.fuel.odo1Img; delete dd.fuel.odo2Img; dd.fuel.km = '';
@@ -1690,7 +1674,7 @@
       odo +
       field('مشيت كام كيلو؟', 'fkm', f.km, 'مثال: 15', 'tel', 'numeric') +
       '<div id="fuelres">' + fuelResHtml() + '</div>' +
-      (odoCalc().ok ? '<button class="btn" id="trip-new" type="button" style="margin-top:10px">رحلة جديدة</button>' : '') +
+      '<button class="btn" id="trip-new" type="button" style="margin-top:10px">رحلة جديدة</button>' +
       (state.fuelSaved ? '<p class="okmsg">الضبط اتحفظ ✓</p>' : '') +
       '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط المحفوظ — دوس «ضبط» فوق لو عايز تغيّره.</p>' +
       '</div>';
