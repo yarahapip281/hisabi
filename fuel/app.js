@@ -1175,8 +1175,9 @@
     var oil = oilKm > 0 ? oilPrice / oilKm : 0;
     var tyre = tyreKm > 0 ? tyrePrice / tyreKm : 0;
     var maint = maintKm > 0 ? maintPrice / maintKm : 0;
-    var clean = cleanKm > 0 ? cleanPrice / cleanKm : 0;
-    var cost = perL + oil + tyre + maint + clean;
+    var washOn = cleanPrice > 0 && cleanKm > 0 && km > cleanKm;
+    var wash = washOn ? r2(cleanPrice) : 0;
+    var cost = perL + oil + tyre + maint;
     var trip = r2(cost * km);
     // زيادة التسعيرة بشريحتين: أقل من 200 كم / 200 كم أو أكتر
     var xUnder = num(f.xUnder), xOver = num(f.xOver);
@@ -1184,11 +1185,11 @@
     var xAdd = km > 0 ? r2(band === 'over' ? xOver : xUnder) : 0;
     // الفلوس كلها = المسافة × سعر الكيلو + الزيادة
     var perKmIn = num(f.perKm);
-    var perKm = perKmIn > 0 ? perKmIn : r2(perL + oil + tyre + maint + clean);
+    var perKm = perKmIn > 0 ? perKmIn : r2(perL + oil + tyre + maint);
     var hasRate = perKm > 0;
     var base = r2(perKm * km);
-    var total = r2(base + xAdd);
-    return { perKm: perKm, perKmIn: perKmIn, hasRate: hasRate, base: base, xAdd: xAdd, band: band, total: total, price: price, kml: kml, hasFuel: hasFuel, liters: liters, fuelTrip: fuelTrip, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, clean: clean, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && hasFuel };
+    var total = r2(base + xAdd + wash);
+    return { perKm: perKm, perKmIn: perKmIn, hasRate: hasRate, base: base, xAdd: xAdd, band: band, total: total, price: price, kml: kml, hasFuel: hasFuel, liters: liters, fuelTrip: fuelTrip, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, wash: wash, washOn: washOn, washKm: cleanKm, washPrice: cleanPrice, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && hasFuel };
   }
   function fuelCalc() {
     var f = state.fuelDraft || getData().fuel || {};
@@ -1606,13 +1607,13 @@
       '<div class="frow"><span>الزيت للكيلو</span><b>' + money(c.oil) + ' ج.م</b></div>' +
       '<div class="frow"><span>الكاوتش للكيلو</span><b>' + money(c.tyre) + ' ج.م</b></div>' +
       '<div class="frow"><span>صيانة العربية للكيلو</span><b>' + money(c.maint) + ' ج.م</b></div>' +
-      '<div class="frow"><span>نظافة العربية للكيلو</span><b>' + money(c.clean) + ' ج.م</b></div>' +
       '<div class="frow"><span>تكلفة الكيلو</span><b>' + money(c.cost) + ' ج.م</b></div>' +
       (hasKm && c.hasFuel ? '<div class="frow"><span>بنزين المشوار (' + nfmt(c.km) + ' كم)</span><b>' + nfmt(c.liters) + ' لتر</b></div>' : '') +
       (hasKm && c.hasFuel ? '<div class="frow"><span>تكلفة بنزين المشوار</span><b>' + money(c.fuelTrip) + ' ج.م</b></div>' : '') +
       (hasKm ? '<div class="frow"><span>تكلفة المشوار (' + nfmt(c.km) + ' كم)</span><b>' + money(c.trip) + ' ج.م</b></div>' : '') +
       (hasKm ? '<div class="frow"><span>المسافة × سعر الكيلو</span><b>' + money(c.base) + ' ج.م</b></div>' : '') +
       (hasKm && c.xAdd > 0 ? '<div class="frow addrow"><span>زيادة (' + (c.band === 'over' ? 'فوق 200 كم' : 'أقل من 200 كم') + ')</span><b>+' + money(c.xAdd) + ' ج.م</b></div>' : '') +
+      (hasKm && c.wash > 0 ? '<div class="frow addrow"><span>غسيل (بعد ' + nfmt(c.washKm) + ' كم)</span><b>+' + money(c.wash) + ' ج.م</b></div>' : '') +
       (hasKm ? '<div class="frow addrow"><span>الفلوس كلها</span><b>' + money(c.total) + ' ج.م</b></div>' : '');
   }
   function fuelView() {
@@ -1684,13 +1685,14 @@
     var oil = num(f.oilKm) > 0 ? num(f.oilPrice) / num(f.oilKm) : 0;
     var tyre = num(f.tyreKm) > 0 ? num(f.tyrePrice) / num(f.tyreKm) : 0;
     var maint = num(f.maintKm) > 0 ? num(f.maintPrice) / num(f.maintKm) : 0;
-    var clean = num(f.cleanKm) > 0 ? num(f.cleanPrice) / num(f.cleanKm) : 0;
-    var perKm = (price > 0 && kml > 0) ? (price / kml + oil + tyre + maint + clean) : 0;
+    var washPrice = num(f.cleanPrice), washKm = num(f.cleanKm);
+    var perKm = (price > 0 && kml > 0) ? (price / kml + oil + tyre + maint) : 0;
     var sell = num(f.perKm);
     var out = '<div class="fsum">';
     if (price > 0) out += '<div class="frow"><span>اللتر بيوقف عليك</span><b>' + money(perL) + ' ج.م</b></div>';
     if (perKm > 0) out += '<div class="frow"><span>الكيلو بيوقف عليك</span><b>' + money(perKm) + ' ج.م</b></div>';
     if (sell > 0) out += '<div class="frow addrow"><span>سعر الكيلو اللي بتبيعه</span><b>' + money(sell) + ' ج.م</b></div>';
+    if (washPrice > 0 && washKm > 0) out += '<div class="frow"><span>غسيل بعد ' + nfmt(washKm) + ' كم</span><b>' + money(washPrice) + ' ج.م</b></div>';
     if (miss.length) out += '<p class="fine" style="margin:4px 0 0">ناقص: ' + esc(miss.join(' · ')) +
       (miss.length === 1 ? ' — لحد ما تكتبه تكلفة الكيلو مش هتطلع.' : ' — لحد ما تكتبهم تكلفة الكيلو مش هتطلع.') + '</p>';
     out += '</div>';
@@ -1712,17 +1714,17 @@
         field('الطقم بكام (ج.م)', 'ftyreprice', f.tyrePrice, '0', 'tel', 'numeric') +
         field('بيعمل كام كيلو', 'ftyrekm', f.tyreKm, '0', 'tel', 'numeric') +
       '</div>' +
-      '<p class="sh">نظافة العربية</p>' +
+      '<p class="sh">نظافة العربية (غسلة بعد عدد كيلو)</p>' +
       '<div class="fpair">' +
-        field('الغسيل بكام (ج.م)', 'fcleanprice', f.cleanPrice, '0', 'tel', 'numeric') +
-        field('بيعدي كام كيلو', 'fcleankm', f.cleanKm, '0', 'tel', 'numeric') +
+        field('الغسلة بكام (ج.م)', 'fcleanprice', f.cleanPrice, 'مثال: 100', 'tel', 'numeric') +
+        field('تتحسب بعد كام كيلو', 'fcleankm', f.cleanKm, 'مثال: 300', 'tel', 'numeric') +
       '</div>' +
       '<p class="sh">صيانة العربية</p>' +
       '<div class="fpair">' +
         field('الصيانة بكام (ج.م)', 'fmaintprice', f.maintPrice, '1000', 'tel', 'numeric') +
         field('كل كام كيلو', 'fmaintkm', f.maintKm, '1000', 'tel', 'numeric') +
       '</div>' +
-      '<p class="fine" style="margin:6px 0 0">كل بند بيتحسب للكيلو لوحده: سعره ÷ الكيلومترات بتاعته. الكاوتش والنظافة لو صفر مش هيتحسبوا.</p>' +
+      '<p class="fine" style="margin:6px 0 0">الزيت والكاوتش والصيانة بيتحسبوا للكيلو: سعرهم ÷ الكيلومترات بتاعتهم. الغسلة بتتضاف مرة واحدة بس في «الفلوس كلها» لما «مشيت كام كيلو» تعدّي الرقم اللي تكتبه هنا — قبل كده مش بتتحسب.</p>' +
       '<p class="fine" style="margin:4px 0 0">التعديلات متتحفظش غير لما تدوس «حفظ».</p>' +
       '<button class="btn" id="fuel-save" type="button">حفظ</button>' +
       '<div id="fcostsum" style="margin-top:10px">' + fuelSetSummary() + '</div></div>';
