@@ -47,7 +47,7 @@
 
   // ---- data ----
   function dataKey(id) { return 'u:' + id + ':money'; }
-  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!Array.isArray(d.quotes)) d.quotes = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0, last: 0 }; if (!d.fuel || typeof d.fuel !== 'object') d.fuel = { price: 23, kml: '', oilPrice: 1500, oilKm: 4000, tyrePrice: 0, tyreKm: 0, maintPrice: 1000, maintKm: 1000, cleanPrice: 0, cleanKm: 0, km: '' };
+  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!Array.isArray(d.quotes)) d.quotes = []; if (!Array.isArray(d.trips)) d.trips = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0, last: 0 }; if (!d.fuel || typeof d.fuel !== 'object') d.fuel = { price: 23, kml: '', oilPrice: 1500, oilKm: 4000, tyrePrice: 0, tyreKm: 0, maintPrice: 1000, maintKm: 1000, cleanPrice: 0, cleanKm: 0, km: '' };
     else {
       if (d.fuel.oilPrice === undefined) d.fuel.oilPrice = 1500;
       if (d.fuel.oilKm === undefined) d.fuel.oilKm = 4000;
@@ -303,8 +303,8 @@
   // لو نفس السجل اتعدل في مكانين: الأحدث بالتوقيت (upd) هو اللي يكسب.
   // المحذوف بيتسجل في tomb — وأي جهاز قديم بيسحب الأول، فمايقدرش يرجّعه.
   function mergeState(a, b) {
-    var out = { items: [], debts: [], notes: [], counts: [], quotes: [], tomb: {} };
-    var idx = { items: {}, debts: {}, notes: {}, counts: {}, quotes: {} };
+    var out = { items: [], debts: [], notes: [], counts: [], quotes: [], trips: [], tomb: {} };
+    var idx = { items: {}, debts: {}, notes: {}, counts: {}, quotes: {}, trips: {} };
     function add(kind, x, isRemote) {
       if (!x || !x.id) return;
       var cur = idx[kind][x.id];
@@ -314,12 +314,12 @@
     }
     [a, b].forEach(function (st) {
       if (!st || typeof st !== 'object') return;
-      ['items', 'debts', 'notes', 'counts', 'quotes'].forEach(function (kind) {
+      ['items', 'debts', 'notes', 'counts', 'quotes', 'trips'].forEach(function (kind) {
         (Array.isArray(st[kind]) ? st[kind] : []).forEach(function (x) { add(kind, x, st === b); });
       });
       Object.keys(st.tomb || {}).forEach(function (k) { out.tomb[k] = Math.max(num(out.tomb[k] || 0), num(st.tomb[k] || 0)); });
     });
-    ['items', 'debts', 'notes', 'counts', 'quotes'].forEach(function (kind) {
+    ['items', 'debts', 'notes', 'counts', 'quotes', 'trips'].forEach(function (kind) {
       Object.keys(idx[kind]).forEach(function (id) {
         var x = idx[kind][id].v;
         if (out.tomb[id] && num(out.tomb[id]) >= num(x.upd || x.ts || 0)) return;
@@ -328,6 +328,7 @@
     });
     out.items.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
     out.quotes.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
+    out.trips.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
     // الإعدادات (إشعارات/وِرد) بتتزامن كمان — الأحدث تعديل هو اللي يكسب
     // خلفية صورة القائمة — الأحدث تعديل هو اللي يكسب
     var ba = num(a && a.quoteBgUpd || 0), bb = num(b && b.quoteBgUpd || 0);
@@ -1383,6 +1384,89 @@
     fr.onerror = function () { state.qErr = 'مش قادر أقرا الملف ده.'; render(); };
     fr.readAsDataURL(file);
   }
+  var logTimer = null;
+  function dtLabel(ts) {
+    var t = num(ts) || Date.now(), d = new Date(t);
+    var h = d.getHours(), m = d.getMinutes();
+    var ap = h < 12 ? 'ص' : 'م';
+    var h12 = h % 12; if (!h12) h12 = 12;
+    return dmy(dn(t)) + ' · ' + h12 + ':' + pad(m) + ' ' + ap;
+  }
+  function tripCost(km) {
+    var c = fuelMath(getData().fuel || {}, num(km));
+    return c && c.ok ? r2(c.trip) : 0;
+  }
+  function pruneTripPhotos(d) {
+    var withPhotos = d.trips.filter(function (t) { return t.img1 || t.img2; });
+    if (withPhotos.length <= 8) return;
+    withPhotos.slice(8).forEach(function (t) { delete t.img1; delete t.img2; });
+  }
+  function logTrip(a, b, km) {
+    var d = getData();
+    if (!Array.isArray(d.trips)) d.trips = [];
+    var now = Date.now(), cost = tripCost(km);
+    var same = null;
+    d.trips.forEach(function (t) { if (String(t.odo1) === String(a) && String(t.odo2) === String(b)) same = t; });
+    var last = d.trips[0];
+    if (same) {
+      same.km = r2(km); same.cost = cost; same.upd = now;
+      if (state.odo1Img) same.img1 = state.odo1Img;
+      if (state.odo2Img) same.img2 = state.odo2Img;
+    } else if (last && (now - num(last.ts || 0) < 90 * 1000)) {
+      // تصحيح كتابة في نفس المشوار — بنعدّل البند بدل ما نكرّره
+      last.odo1 = String(a); last.odo2 = String(b); last.km = r2(km); last.cost = cost;
+      last.upd = now;
+      if (state.odo1Img) last.img1 = state.odo1Img;
+      if (state.odo2Img) last.img2 = state.odo2Img;
+    } else {
+      d.trips.unshift({ id: uid(), odo1: String(a), odo2: String(b), km: r2(km), cost: cost, ts: now, upd: now, img1: state.odo1Img || '', img2: state.odo2Img || '' });
+      // الصور اتحفظت مع البند في السجل — بنفضّيها من الشاشة عشان مشوار جديد يبدأ نضيف
+      if (state.odo1Img || state.odo2Img) {
+        state.odo1Img = ''; state.odo2Img = '';
+        if (d.fuel && typeof d.fuel === 'object') { delete d.fuel.odo1Img; delete d.fuel.odo2Img; d.fuelUpd = now; }
+        state.odoMsg = ''; 
+      }
+    }
+    pruneTripPhotos(d);
+    d.tripsUpd = now;
+    setData(d);
+    return true;
+  }
+  function attachTripPhoto(which, url) {
+    var d = getData();
+    if (!Array.isArray(d.trips) || !d.trips.length) return;
+    var a = odoNum(state.odo1), b = odoNum(state.odo2);
+    var t = d.trips[0];
+    if (!t) return;
+    if (a && b && String(t.odo1) === String(a) && String(t.odo2) === String(b)) {
+      if (which === 1) t.img1 = url; else t.img2 = url;
+      t.upd = Date.now(); d.tripsUpd = Date.now(); setData(d);
+    }
+  }
+  function delTrip(id) {
+    var d = getData();
+    d.trips = (d.trips || []).filter(function (t) { return t.id !== id; });
+    d.tomb[id] = Date.now();
+    d.tripsUpd = Date.now();
+    setData(d);
+  }
+  function tripsHtml() {
+    var list = (getData().trips || []).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    if (!list.length) return '<p class="fine" style="margin:8px 0 0">لسه مفيش مشاوير مسجلة — أول ما تكتب عداد البداية وعداد النهاية، المشوار بيتسجل هنا لوحده.</p>';
+    return list.map(function (t) {
+      var conf = state.tDel === t.id;
+      return '<div class="titem">' +
+        '<div class="ttop"><b>' + nfmt(t.km) + ' كم</b><span class="tdate">' + esc(dtLabel(t.ts)) + '</span></div>' +
+        '<div class="trow"><span>عداد البداية: <b>' + esc(String(t.odo1 || '')) + '</b></span><span>عداد النهاية: <b>' + esc(String(t.odo2 || '')) + '</b></span></div>' +
+        '<div class="trow tcost"><b>' + money(t.cost) + ' ج.م</b>' +
+          (conf ? '<button class="tiny rowdel" data-tdel-confirm="' + esc(t.id) + '">تأكيد الحذف</button>'
+                : '<button class="tiny" data-tdel="' + esc(t.id) + '" aria-label="حذف">🗑️</button>') + '</div>' +
+        ((t.img1 || t.img2) ? '<div class="tshots">' +
+          (t.img1 ? '<img src="' + t.img1 + '" alt="عداد البداية">' : '') +
+          (t.img2 ? '<img src="' + t.img2 + '" alt="عداد النهاية">' : '') + '</div>' : '') +
+        '</div>';
+    }).join('');
+  }
   function odoNum(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
   function odoCalc() {
     var a = odoNum(state.odo1), b = odoNum(state.odo2);
@@ -1413,6 +1497,11 @@
     var box = document.getElementById('fuelres');
     if (box) box.innerHTML = fuelResHtml();
     odoNote('المسافة: ' + nfmt(c.km) + ' كم — اتحسبت لوحدها.', false);
+    clearTimeout(logTimer);
+    logTimer = setTimeout(function () {
+      var cc = odoCalc();
+      if (cc.ok) logTrip(odoNum(state.odo1), odoNum(state.odo2), cc.km);
+    }, 1200);
     return true;
   }
   function odoPhoto(which, file) {
@@ -1421,14 +1510,20 @@
     fr.onload = function () {
       var im = new Image();
       im.onload = function () {
-        var sc = Math.min(1, 900 / im.width);
+        var sc = Math.min(1, 520 / im.width);
         var cv = document.createElement('canvas');
         cv.width = Math.max(1, Math.round(im.width * sc));
         cv.height = Math.max(1, Math.round(im.height * sc));
         try { cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); } catch (e) {}
         var url = '';
-        try { url = cv.toDataURL('image/jpeg', 0.72); } catch (e) { url = String(fr.result || ''); }
+        try { url = cv.toDataURL('image/jpeg', 0.55); } catch (e) { url = String(fr.result || ''); }
         if (which === 1) state.odo1Img = url; else state.odo2Img = url;
+        var dd = getData();
+        if (!dd.fuel || typeof dd.fuel !== 'object') dd.fuel = {};
+        if (which === 1) dd.fuel.odo1Img = url; else dd.fuel.odo2Img = url;
+        dd.fuelUpd = Date.now();
+        setData(dd);
+        attachTripPhoto(which, url);
         render();
         odoNote('الصورة اتعلقت — بص على الأرقام واكتبها في الخانة. (قراءة الرقم من الصورة مش مضمونة في المتصفح)', false);
       };
@@ -1458,6 +1553,7 @@
   function fuelView() {
     if (state.fuelPage === 'set') return fuelSetPage();
     if (state.fuelPage === 'quote') return fuelQuotePage();
+    if (state.fuelPage === 'log') return fuelLogPage();
     return fuelMainPage();
   }
   var GEAR_ICO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>';
@@ -1467,9 +1563,12 @@
     var head = '<div class="fhead"><div class="fheadbtns">' +
       '<button class="qbtn" id="fuel-go-set" type="button">' + GEAR_ICO + ' ضبط</button>' +
       '<button class="qbtn" id="quote-btn" type="button">تسعيرة</button>' +
+      '<button class="qbtn" id="fuel-go-log" type="button">السجل</button>' +
       '</div><h2>حساب البنزين</h2></div>';
     var odoA = state.odo1 === undefined ? String(f.odo1 || '') : state.odo1;
     var odoB = state.odo2 === undefined ? String(f.odo2 || '') : state.odo2;
+    var odoImg1 = state.odo1Img === undefined ? String(f.odo1Img || '') : state.odo1Img;
+    var odoImg2 = state.odo2Img === undefined ? String(f.odo2Img || '') : state.odo2Img;
     var odo = '<p class="sh" style="margin-top:12px">عداد العربية</p>' +
       '<div class="qrow">' +
         '<label class="field"><span>عداد البداية</span><input id="f-odo1" type="tel" inputmode="numeric" value="' + esc(odoA) + '" placeholder="مثال: 1000"></label>' +
@@ -1481,8 +1580,8 @@
       '</div>' +
       '<input id="odo1-file" type="file" accept="image/*" style="display:none">' +
       '<input id="odo2-file" type="file" accept="image/*" style="display:none">' +
-      (state.odo1Img ? '<div class="odoshot"><img src="' + state.odo1Img + '" alt="عداد البداية"><button class="qbtn" id="odo1-clear" type="button">مسح صورة البداية</button></div>' : '') +
-      (state.odo2Img ? '<div class="odoshot"><img src="' + state.odo2Img + '" alt="عداد النهاية"><button class="qbtn" id="odo2-clear" type="button">مسح صورة النهاية</button></div>' : '') +
+      (odoImg1 ? '<div class="odoshot"><img src="' + odoImg1 + '" alt="عداد البداية"><button class="qbtn" id="odo1-clear" type="button">مسح صورة البداية</button></div>' : '') +
+      (odoImg2 ? '<div class="odoshot"><img src="' + odoImg2 + '" alt="عداد النهاية"><button class="qbtn" id="odo2-clear" type="button">مسح صورة النهاية</button></div>' : '') +
       '<p class="okmsg" id="odo-msg" style="display:none"></p>' +
       '<p class="err" id="odo-err" style="display:none"></p>' +
       '<p class="fine" style="margin:8px 0 0">المسافة = عداد النهاية − عداد البداية، وبتتكتب لوحدها في «مشيت كام كيلو» — وتقدر تعدّلها بإيدك في أي وقت.</p>';
@@ -1492,6 +1591,13 @@
       '<div id="fuelres">' + fuelResHtml() + '</div>' +
       (state.fuelSaved ? '<p class="okmsg">الضبط اتحفظ ✓</p>' : '') +
       '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط المحفوظ — دوس «ضبط» فوق لو عايز تغيّره.</p>' +
+      '</div>';
+  }
+  function fuelLogPage() {
+    var head = '<div class="fhead"><div class="fheadbtns">' + backBtn() + '</div><h2>سجل المشاوير</h2></div>';
+    return '<div class="card">' + head +
+      '<p class="fine" style="margin:0 0 6px">كل مشوار بيتسجل لوحده أول ما تكتب عداد البداية وعداد النهاية — من غير ما تدوس حفظ.</p>' +
+      '<div id="trips">' + tripsHtml() + '</div>' +
       '</div>';
   }
   function fuelSetPage() {
@@ -2384,6 +2490,22 @@
       state.fuelPage = 'quote';
       render(); window.scrollTo(0, 0);
     };
+    var logBtn = document.getElementById('fuel-go-log');
+    if (logBtn) logBtn.onclick = function () {
+      state.tDel = '';
+      state.fuelPage = 'log';
+      render(); window.scrollTo(0, 0);
+    };
+    document.querySelectorAll('[data-tdel]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-tdel');
+        state.tDel = id; render();
+        setTimeout(function () { if (state.tDel === id) { state.tDel = ''; render(); } }, 5000);
+      };
+    });
+    document.querySelectorAll('[data-tdel-confirm]').forEach(function (b) {
+      b.onclick = function () { delTrip(b.getAttribute('data-tdel-confirm')); state.tDel = ''; render(); };
+    });
     var backEl = document.getElementById('fuel-back');
     if (backEl) backEl.onclick = function () {
       if (state.fuelPage === 'set') { state.fuelDraft = null; state.fuelSaved = false; }
@@ -2447,6 +2569,12 @@
       var cl = document.getElementById('odo' + n + '-clear');
       if (cl) cl.onclick = function () {
         if (n === 1) state.odo1Img = ''; else state.odo2Img = '';
+        var d = getData();
+        if (d.fuel && typeof d.fuel === 'object') {
+          if (n === 1) delete d.fuel.odo1Img; else delete d.fuel.odo2Img;
+          d.fuelUpd = Date.now();
+          setData(d);
+        }
         render();
       };
     });
