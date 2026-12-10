@@ -239,3 +239,6 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 
 .frow.addrow{background:#fff8e8;border-radius:8px;padding:2px 6px;margin-top:2px}
 .frow.addrow b{color:#a15c00}
+
+.fsum{background:#f3f8f4;border:1px solid #dbe7de;border-radius:12px;padding:8px 10px}
+.fsum .frow{margin:2px 0}

@@ -1677,6 +1677,28 @@
       '<div id="trips">' + tripsHtml() + '</div>' +
       '</div>';
   }
+  function fuelSetSummary() {
+    var f = state.fuelDraft || getData().fuel || {};
+    var price = num(f.price), kml = num(f.kml);
+    var miss = [];
+    if (!(price > 0)) miss.push('سعر اللتر');
+    if (!(kml > 0)) miss.push('اللتر بيمشي كام كيلو');
+    var perL = price > 0 ? price : 0;
+    var oil = num(f.oilKm) > 0 ? num(f.oilPrice) / num(f.oilKm) : 0;
+    var tyre = num(f.tyreKm) > 0 ? num(f.tyrePrice) / num(f.tyreKm) : 0;
+    var maint = num(f.maintKm) > 0 ? num(f.maintPrice) / num(f.maintKm) : 0;
+    var clean = num(f.cleanKm) > 0 ? num(f.cleanPrice) / num(f.cleanKm) : 0;
+    var perKm = (price > 0 && kml > 0) ? (price / kml + oil + tyre + maint + clean) : 0;
+    var sell = num(f.perKm);
+    var out = '<div class="fsum">';
+    if (price > 0) out += '<div class="frow"><span>اللتر بيوقف عليك</span><b>' + money(perL) + ' ج.م</b></div>';
+    if (perKm > 0) out += '<div class="frow"><span>الكيلو بيوقف عليك</span><b>' + money(perKm) + ' ج.م</b></div>';
+    if (sell > 0) out += '<div class="frow addrow"><span>سعر الكيلو اللي بتبيعه</span><b>' + money(sell) + ' ج.م</b></div>';
+    if (miss.length) out += '<p class="fine" style="margin:4px 0 0">ناقص: ' + esc(miss.join(' · ')) +
+      (miss.length === 1 ? ' — لحد ما تكتبه تكلفة الكيلو مش هتطلع.' : ' — لحد ما تكتبهم تكلفة الكيلو مش هتطلع.') + '</p>';
+    out += '</div>';
+    return out;
+  }
   function fuelSetPage() {
     var f = state.fuelDraft || getData().fuel || {};
     var head = '<div class="fhead"><div class="fheadbtns">' + backBtn() + '</div><h2>ضبط البنزين</h2></div>';
@@ -1705,7 +1727,8 @@
       '</div>' +
       '<p class="fine" style="margin:6px 0 0">كل بند بيتحسب للكيلو لوحده: سعره ÷ الكيلومترات بتاعته. الكاوتش والنظافة لو صفر مش هيتحسبوا.</p>' +
       '<p class="fine" style="margin:4px 0 0">التعديلات متتحفظش غير لما تدوس «حفظ».</p>' +
-      '<button class="btn" id="fuel-save" type="button">حفظ</button></div>';
+      '<button class="btn" id="fuel-save" type="button">حفظ</button>' +
+      '<div id="fcostsum" style="margin-top:10px">' + fuelSetSummary() + '</div></div>';
   }
   function fuelQuotePage() {
     var head = '<div class="fhead"><div class="fheadbtns">' + backBtn() + '</div><h2>تسعيرة</h2></div>';
@@ -2616,6 +2639,8 @@
         var key = p[1], val = fe.value;
         if (key !== 'km' && state.fuelDraft) {
           state.fuelDraft[key] = val;
+          var fs = document.getElementById('fcostsum');
+          if (fs) fs.innerHTML = fuelSetSummary();
         } else {
           var d = getData();
           if (!d.fuel || typeof d.fuel !== 'object') d.fuel = {};
