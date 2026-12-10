@@ -1479,12 +1479,6 @@
       same.km = r2(km); same.cost = cost; same.det = det; same.upd = now;
       if (state.odo1Img) same.img1 = state.odo1Img;
       if (state.odo2Img) same.img2 = state.odo2Img;
-    } else if (last && (now - num(last.ts || 0) < 90 * 1000)) {
-      // تصحيح كتابة في نفس المشوار — بنعدّل البند بدل ما نكرّره
-      last.odo1 = String(a); last.odo2 = String(b); last.km = r2(km); last.cost = cost; last.det = det;
-      last.upd = now;
-      if (state.odo1Img) last.img1 = state.odo1Img;
-      if (state.odo2Img) last.img2 = state.odo2Img;
     } else {
       d.trips.unshift({ id: uid(), odo1: String(a), odo2: String(b), km: r2(km), cost: cost, det: det, ts: now, upd: now, img1: state.odo1Img || '', img2: state.odo2Img || '' });
       // الصور اتحفظت مع البند في السجل — بنفضّيها من الشاشة عشان مشوار جديد يبدأ نضيف
@@ -1533,7 +1527,7 @@
   }
   function tripsHtml() {
     var list = (getData().trips || []).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
-    if (!list.length) return '<p class="fine" style="margin:8px 0 0">لسه مفيش مشاوير مسجلة — أول ما تكتب عداد البداية وعداد النهاية، المشوار بيتسجل هنا لوحده.</p>';
+    if (!list.length) return '<p class="fine" style="margin:8px 0 0">لسه مفيش مشاوير مسجلة — اكتب عداد البداية والنهاية في الرئيسية، وبعدها دوس «رحلة جديدة» عشان الرحلة تتحفظ هنا.</p>';
     return list.map(function (t) {
       var conf = state.tDel === t.id;
       return '<div class="titem">' +
@@ -1577,14 +1571,37 @@
     var el = document.getElementById('f-fkm');
     if (el) el.value = String(c.km);
     var box = document.getElementById('fuelres');
-    if (box) box.innerHTML = fuelResHtml();
+    if (box) { box.innerHTML = fuelResHtml(); syncTripBtn(); }
     odoNote('المسافة: ' + nfmt(c.km) + ' كم — اتحسبت لوحدها.', false);
-    clearTimeout(logTimer);
-    logTimer = setTimeout(function () {
-      var cc = odoCalc();
-      if (cc.ok) logTrip(odoNum(state.odo1), odoNum(state.odo2), cc.km);
-    }, 1200);
     return true;
+  }
+  function syncTripBtn() {
+    var box = document.getElementById('fuelres');
+    if (!box || !box.parentNode) return;
+    var has = !!document.getElementById('trip-new');
+    var need = odoCalc().ok;
+    if (need && !has) {
+      var b = document.createElement('button');
+      b.className = 'btn'; b.id = 'trip-new'; b.type = 'button';
+      b.style.marginTop = '10px'; b.textContent = 'رحلة جديدة';
+      b.onclick = newTrip;
+      box.parentNode.insertBefore(b, box.nextSibling);
+    } else if (!need && has) {
+      var el = document.getElementById('trip-new');
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+    }
+  }
+  function newTrip() {
+    var c = odoCalc();
+    if (!c.ok) return;
+    logTrip(odoNum(state.odo1), odoNum(state.odo2), c.km);
+    var dd = getData();
+    if (!dd.fuel || typeof dd.fuel !== 'object') dd.fuel = {};
+    delete dd.fuel.odo1; delete dd.fuel.odo2; delete dd.fuel.odo1Img; delete dd.fuel.odo2Img; dd.fuel.km = '';
+    dd.fuelUpd = Date.now();
+    setData(dd);
+    state.odo1 = ''; state.odo2 = ''; state.odo1Img = ''; state.odo2Img = ''; state.odoMsg = '';
+    render(); window.scrollTo(0, 0);
   }
   function odoPhoto(which, file) {
     if (!file) return;
@@ -1666,6 +1683,7 @@
       odo +
       field('مشيت كام كيلو؟', 'fkm', f.km, 'مثال: 15', 'tel', 'numeric') +
       '<div id="fuelres">' + fuelResHtml() + '</div>' +
+      (odoCalc().ok ? '<button class="btn" id="trip-new" type="button" style="margin-top:10px">رحلة جديدة</button>' : '') +
       (state.fuelSaved ? '<p class="okmsg">الضبط اتحفظ ✓</p>' : '') +
       '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط المحفوظ — دوس «ضبط» فوق لو عايز تغيّره.</p>' +
       '</div>';
@@ -1673,7 +1691,7 @@
   function fuelLogPage() {
     var head = '<div class="fhead"><div class="fheadbtns">' + backBtn() + '</div><h2>سجل المشاوير</h2></div>';
     return '<div class="card">' + head +
-      '<p class="fine" style="margin:0 0 6px">كل مشوار بيتسجل لوحده أول ما تكتب عداد البداية وعداد النهاية — من غير ما تدوس حفظ.</p>' +
+      '<p class="fine" style="margin:0 0 6px">كل رحلة بتتسجل هنا لما تدوس «رحلة جديدة» في الشاشة الرئيسية — بكل تفصيلها.</p>' +
       '<div id="trips">' + tripsHtml() + '</div>' +
       '</div>';
   }
@@ -2592,6 +2610,8 @@
       state.tab = 'qur'; state.qview = 'read'; state.qpage = lastPage(); rememberPage(state.qpage); render();
     };
     var fsave = null;
+    var tripNew = document.getElementById('trip-new');
+    if (tripNew) tripNew.onclick = newTrip;
     var goSet = document.getElementById('fuel-go-set');
     if (goSet) goSet.onclick = function () {
       state.fuelDraft = JSON.parse(JSON.stringify(getData().fuel || {}));
