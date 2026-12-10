@@ -1,5 +1,5 @@
-const CACHE = 'tas3ira-v18';
-const SHELL = ['./', 'index.html', 'app.js?v=18', 'style.css?v=2', 'quote-bg.jpg', 'manifest.webmanifest', 'adhkar.js?v=2', 'quran.js?v=1', 'icon-192.png', 'icon-512.png', 'fonts/amiri-quran.woff2'];
+const CACHE = 'tas3ira-v19';
+const SHELL = ['./', 'index.html', 'app.js?v=19', 'style.css?v=2', 'quote-bg.jpg', 'manifest.webmanifest', 'adhkar.js?v=2', 'quran.js?v=1', 'icon-192.png', 'icon-512.png', 'fonts/amiri-quran.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {

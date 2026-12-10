@@ -1179,10 +1179,10 @@
     var wash = washOn ? r2(cleanPrice) : 0;
     var cost = perL + oil + tyre + maint;
     var trip = r2(cost * km);
-    // زيادة التسعيرة بشريحتين: أقل من 200 كم / 200 كم أو أكتر
-    var xUnder = num(f.xUnder), xOver = num(f.xOver);
-    var band = km >= 200 ? 'over' : 'under';
-    var xAdd = km > 0 ? r2(band === 'over' ? xOver : xUnder) : 0;
+    // زيادة التسعيرة بشريحتين: الحد الفاصل بالكيلو بيحدده المستخدم في «ضبط»
+    var xUnder = num(f.xUnder), xOver = num(f.xOver), xKm = num(f.xKm);
+    var band = xKm > 0 ? (km >= xKm ? 'over' : 'under') : '';
+    var xAdd = (xKm > 0 && km > 0) ? r2(band === 'over' ? xOver : xUnder) : 0;
     // الفلوس كلها = المسافة × سعر الكيلو + الزيادة
     var perKmIn = num(f.perKm);
     var perKmExact = perL + oil + tyre + maint;
@@ -1190,7 +1190,7 @@
     var hasRate = hasFuel && perKm > 0;
     var base = r2(perKmExact * km);
     var total = r2(base + xAdd + wash);
-    return { perKm: perKm, perKmIn: perKmIn, hasRate: hasRate, base: base, xAdd: xAdd, band: band, total: total, price: price, kml: kml, hasFuel: hasFuel, liters: liters, fuelTrip: fuelTrip, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, wash: wash, washOn: washOn, washKm: cleanKm, washPrice: cleanPrice, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && hasFuel };
+    return { perKm: perKm, perKmIn: perKmIn, hasRate: hasRate, base: base, xAdd: xAdd, band: band, xKm: xKm, total: total, price: price, kml: kml, hasFuel: hasFuel, liters: liters, fuelTrip: fuelTrip, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, wash: wash, washOn: washOn, washKm: cleanKm, washPrice: cleanPrice, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && hasFuel };
   }
   function fuelCalc() {
     var f = state.fuelDraft || getData().fuel || {};
@@ -1471,7 +1471,7 @@
       km: r2(km), perKm: r2(cm.perKm), price: cm.price, kml: cm.kml,
       fuel: r2(cm.fuelTrip), oil: r2(cm.oil * num(km)), tyre: r2(cm.tyre * num(km)),
       maint: r2(cm.maint * num(km)), wash: cm.wash, washKm: cm.washKm, washOn: cm.washOn,
-      xAdd: cm.xAdd, band: cm.band, total: cm.hasRate ? r2(cm.total) : r2(cost)
+      xAdd: cm.xAdd, band: cm.band, xKm: cm.xKm, total: cm.hasRate ? r2(cm.total) : r2(cost)
     };
     var same = null;
     d.trips.forEach(function (t) { if (String(t.odo1) === String(a) && String(t.odo2) === String(b)) same = t; });
@@ -1523,7 +1523,7 @@
     if (d.tyre > 0) h += row('الكاوتش', money(d.tyre) + ' ج.م');
     if (d.maint > 0) h += row('صيانة العربية', money(d.maint) + ' ج.م');
     if (d.wash > 0) h += row('نظافة العربية (بعد ' + nfmt(d.washKm) + ' كم)', '+' + money(d.wash) + ' ج.م');
-    if (d.xAdd > 0) h += row('زيادة التسعيرة (' + (d.band === 'over' ? 'فوق 200 كم' : 'أقل من 200 كم') + ')', '+' + money(d.xAdd) + ' ج.م');
+    if (d.xAdd > 0) h += row('زيادة التسعيرة (' + (d.band === 'over' ? 'فوق ' : 'أقل من ') + nfmt(d.xKm) + ' كم)', '+' + money(d.xAdd) + ' ج.م');
     return h;
   }
   function tripsHtml() {
@@ -1631,7 +1631,7 @@
     if (c.tyre > 0) rows += row('الكاوتش', money(r2(c.tyre * c.km)) + ' ج.م');
     if (c.maint > 0) rows += row('صيانة العربية', money(r2(c.maint * c.km)) + ' ج.م');
     if (c.wash > 0) rows += row('نظافة العربية (بعد ' + nfmt(c.washKm) + ' كم)', '+' + money(c.wash) + ' ج.م', true);
-    if (c.xAdd > 0) rows += row('زيادة التسعيرة (' + (c.band === 'over' ? 'فوق 200 كم' : 'أقل من 200 كم') + ')', '+' + money(c.xAdd) + ' ج.م', true);
+    if (c.xAdd > 0) rows += row('زيادة التسعيرة (' + (c.band === 'over' ? 'فوق ' : 'أقل من ') + nfmt(c.xKm) + ' كم)', '+' + money(c.xAdd) + ' ج.م', true);
     var head = c.hasRate
       ? '<div class="fare"><span>الفلوس كلها (' + nfmt(c.km) + ' كم × ' + money(c.perKm) + ')</span><b>' + money(c.total) + '</b><small>ج.م</small></div>'
       : '<p class="fine" style="margin:8px 0 0">اضبط <b>سعر لتر البنزين</b> و<b>اللتر بيمشي كام كيلو</b> من «ضبط» عشان يظهر الإجمالي.</p>';
@@ -1704,6 +1704,10 @@
     if (perL > 0) out += '<div class="frow"><span>البنزين للكيلو</span><b>' + money(perL) + ' ج.م</b></div>';
     if (perKm > 0) out += '<div class="frow"><span>الكيلو بيوقف عليك</span><b>' + money(perKm) + ' ج.م</b></div>';
     if (washPrice > 0 && washKm > 0) out += '<div class="frow"><span>غسيل بعد ' + nfmt(washKm) + ' كم</span><b>' + money(washPrice) + ' ج.م</b></div>';
+    var xk = num(f.xKm);
+    if (xk > 0) out += '<div class="frow"><span>حد الزيادة</span><b>' + nfmt(xk) + ' كم</b></div>';
+    if (xk > 0 && num(f.xUnder) > 0) out += '<div class="frow"><span>زيادة أقل من ' + nfmt(xk) + ' كم</span><b>' + money(f.xUnder) + ' ج.م</b></div>';
+    if (xk > 0 && num(f.xOver) > 0) out += '<div class="frow"><span>زيادة ' + nfmt(xk) + ' كم أو أكتر</span><b>' + money(f.xOver) + ' ج.م</b></div>';
     if (miss.length) out += '<p class="fine" style="margin:4px 0 0">ناقص: ' + esc(miss.join(' · ')) +
       (miss.length === 1 ? ' — لحد ما تكتبه تكلفة الكيلو مش هتطلع.' : ' — لحد ما تكتبهم تكلفة الكيلو مش هتطلع.') + '</p>';
     out += '</div>';
@@ -1740,11 +1744,12 @@
         field('كل كام كيلو', 'fmaintkm', f.maintKm, '1000', 'tel', 'numeric') +
       '</div>' +
       '<p class="sh">زيادة التسعيرة حسب المسافة</p>' +
+      field('الحد الفاصل (كم)', 'fxkm', f.xKm, 'مثال: 200', 'tel', 'numeric') +
       '<div class="fpair">' +
-        field('أقل من 200 كم — زيادة (ج.م)', 'fxunder', f.xUnder, 'مثال: 50', 'tel', 'numeric') +
-        field('فوق 200 كم — زيادة (ج.م)', 'fxover', f.xOver, 'مثال: 100', 'tel', 'numeric') +
+        field('زيادة أقل من الحد (ج.م)', 'fxunder', f.xUnder, 'مثال: 50', 'tel', 'numeric') +
+        field('زيادة فوق الحد (ج.م)', 'fxover', f.xOver, 'مثال: 100', 'tel', 'numeric') +
       '</div>' +
-      '<p class="fine" style="margin:6px 0 0">الزيادة بتتحدد على «مشيت كام كيلو»: أقل من 200 كم بتاخد زيادة الشريحة الأولى، و200 كم أو أكتر بتاخد التانية.</p>' +
+      '<p class="fine" style="margin:6px 0 0">الزيادة بتتحدد على «مشيت كام كيلو»: أقل من الحد الفاصل بتاخد زيادة «أقل من الحد»، والحد الفاصل نفسه أو أكتر بتاخد زيادة «فوق الحد». لو الحد الفاصل فاضي، مفيش زيادة بتتحسب.</p>' +
       '<p class="fine" style="margin:6px 0 0">الزيت والكاوتش والصيانة بيتحسبوا للكيلو: سعرهم ÷ الكيلومترات بتاعتهم. الغسيل بيتضاف مرة واحدة بس في «الفلوس كلها» لما «مشيت كام كيلو» تعدّي الرقم اللي بتكتبه في «بيعدي كام كيلو» — قبل كده مش بيتحسب.</p>' +
       '<p class="fine" style="margin:4px 0 0">التعديلات متتحفظش غير لما تدوس «حفظ».</p>' +
       '<button class="btn" id="fuel-save" type="button">حفظ</button>' +
@@ -2643,8 +2648,13 @@
     if (saveEl) saveEl.onclick = function () {
       var d = getData();
       var merged = {};
-      [['price', ''], ['kml', ''], ['oilPrice', 1500], ['oilKm', 4000], ['tyrePrice', 0], ['tyreKm', 0], ['maintPrice', 1000], ['maintKm', 1000], ['cleanPrice', 0], ['cleanKm', 0], ['km', ''], ['perKm', ''], ['xUnder', 0], ['xOver', 0], ['odo1', ''], ['odo2', ''], ['odo1Img', ''], ['odo2Img', '']].forEach(function (k) {
+      [['price', ''], ['kml', ''], ['oilPrice', 1500], ['oilKm', 4000], ['tyrePrice', 0], ['tyreKm', 0], ['maintPrice', 1000], ['maintKm', 1000], ['cleanPrice', 0], ['cleanKm', 0], ['km', ''], ['perKm', ''], ['xKm', ''], ['xUnder', ''], ['xOver', ''], ['odo1', ''], ['odo2', ''], ['odo1Img', ''], ['odo2Img', '']].forEach(function (k) {
         merged[k[0]] = (state.fuelDraft && state.fuelDraft[k[0]] !== undefined) ? state.fuelDraft[k[0]] : ((d.fuel && d.fuel[k[0]] !== undefined) ? d.fuel[k[0]] : k[1]);
+      });
+      // اللي مكتوب في الخانات على الشاشة هو اللي بيتحفظ — حتى لو الخانة اتفضّت
+      [['fprice', 'price'], ['fkml', 'kml'], ['foilprice', 'oilPrice'], ['foilkm', 'oilKm'], ['ftyreprice', 'tyrePrice'], ['ftyrekm', 'tyreKm'], ['fcleanprice', 'cleanPrice'], ['fcleankm', 'cleanKm'], ['fmaintprice', 'maintPrice'], ['fmaintkm', 'maintKm'], ['fxkm', 'xKm'], ['fxunder', 'xUnder'], ['fxover', 'xOver']].forEach(function (k2) {
+        var el = document.getElementById('f-' + k2[0]);
+        if (el) merged[k2[1]] = el.value;
       });
       d.fuel = merged;
       d.fuelUpd = Date.now();
@@ -2676,7 +2686,7 @@
         if (box) box.innerHTML = fuelResHtml();
       };
     });
-    [['fperkm', 'perKm'], ['fxunder', 'xUnder'], ['fxover', 'xOver']].forEach(function (p2) {
+    [['fperkm', 'perKm'], ['fxkm', 'xKm'], ['fxunder', 'xUnder'], ['fxover', 'xOver']].forEach(function (p2) {
       var fe = document.getElementById('f-' + p2[0]);
       if (!fe) return;
       fe.oninput = function () {
@@ -2684,9 +2694,12 @@
         if (!d.fuel || typeof d.fuel !== 'object') d.fuel = {};
         d.fuel[p2[1]] = fe.value;
         d.fuelUpd = Date.now();
+        if (state.fuelDraft) state.fuelDraft[p2[1]] = fe.value;
         write(dataKey(state.user.id), d);
         clearTimeout(fsave);
         fsave = setTimeout(function () { var dd = getData(); dd.fuelUpd = Date.now(); setData(dd); }, 900);
+        var fs2 = document.getElementById('fcostsum');
+        if (fs2) fs2.innerHTML = fuelSetSummary();
         var box = document.getElementById('fuelres');
         if (box) box.innerHTML = fuelResHtml();
       };
