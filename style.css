@@ -37,6 +37,13 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
 .seg .tab{min-height:42px}
 .fcalc{margin-top:10px;border-top:1px dashed #cfe0d5;padding-top:8px}
+.calcrow{display:flex;gap:8px;align-items:stretch;margin-top:4px}
+.calcfields{flex:1 1 0;min-width:0}
+.calcres{flex:0 0 40%;min-width:102px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#eaf5ee;border:1px solid #cfe0d5;border-radius:14px;padding:8px 6px;text-align:center}
+.calcres b{font-size:clamp(16px,5vw,21px);color:#0f6b3d;line-height:1.1;overflow-wrap:break-word}
+.calcres small{font-size:11px;color:#5b6b5f;margin-top:-2px}
+.crescap{font-size:11.5px;color:#4b5563;line-height:1.2;overflow-wrap:break-word}
+.cressub{font-size:10.5px;color:#5b6b5f;line-height:1.25;overflow-wrap:break-word}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px}
 .topnav{display:flex;gap:5px;flex:1 1 auto;min-width:0}
 .topbtn{flex:1 1 0;min-width:0;min-height:40px;border:1px solid #cfe0d5;background:#fff;border-radius:11px;font-family:inherit;font-size:clamp(9.5px,3.1vw,11.5px);font-weight:700;color:#1b2a41;padding:4px 1px;line-height:1.2;white-space:normal;overflow-wrap:break-word;text-align:center;letter-spacing:-0.1px}

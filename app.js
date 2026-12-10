@@ -1153,12 +1153,12 @@
   function qPlace() { return String(state.fuelQplace || '').trim(); }
   function fuelQuickHtml() {
     var c = fuelQuick();
-    if (!c.ok) return '<p class="fine" style="margin:6px 0 0">لسه مفيش ضبط محفوظ — دوس علامة الضبط فوق واكتب سعر اللتر وكام كيلو العربية بتمشي في اللتر.</p>';
-    if (!(c.km > 0)) return '<p class="fine" style="margin:6px 0 0">اكتب المكان وكام كيلو، وهتلاقي تسعيرة الكيلو وتكلفة المشوار هنا.</p>';
-    return '<div class="frow"><span>تسعيرة الكيلو</span><b>' + money(c.cost) + ' ج.م</b></div>' +
-      '<div class="frow"><span>بنزين ' + nfmt(c.km) + ' كم</span><b>' + nfmt(c.liters) + ' لتر</b></div>' +
-      '<div class="frow"><span>تكلفة البنزين</span><b>' + money(c.fuelTrip) + ' ج.م</b></div>' +
-      '<div class="fare" style="margin-top:8px"><span>تكلفة مشوار ' + (qPlace() ? esc(qPlace()) + ' — ' : '') + nfmt(c.km) + ' كم</span><b>' + money(c.trip) + '</b><small>ج.م</small></div>';
+    if (!c.ok) return '<span class="crescap">اضبط البنزين الأول من علامة الضبط فوق</span>';
+    if (!(c.km > 0)) return '<span class="crescap">اكتب المكان وكام كيلو</span><span class="cressub">وهتلاقي التكلفة هنا</span>';
+    return '<span class="crescap">' + (qPlace() ? esc(qPlace()) + ' — ' : '') + nfmt(c.km) + ' كم</span>' +
+      '<b>' + money(c.trip) + '</b><small>ج.م</small>' +
+      '<span class="cressub">الكيلو ' + money(c.cost) + ' ج.م</span>' +
+      '<span class="cressub">بنزين ' + nfmt(c.liters) + ' لتر</span>';
   }
   function fuelResHtml() {
     var c = fuelCalc();
@@ -1217,9 +1217,13 @@
       (state.fuelSaved ? '<p class="okmsg">الضبط اتحفظ ✓</p>' : '') +
       '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط اللي جوّه علامة الضبط فوق.</p>' +
       '<div class="fcalc"><p class="sh">احسب مشوارك</p>' +
-        field('المكان', 'fqplace', state.fuelQplace || '', 'مثال: المعادي', 'text') +
-        field('كام كيلو', 'fqkm', state.fuelQkm || '', 'مثال: 30', 'tel', 'numeric') +
-        '<div id="fuelq">' + fuelQuickHtml() + '</div>' +
+        '<div class="calcrow">' +
+          '<div class="calcfields">' +
+            field('المكان', 'fqplace', state.fuelQplace || '', 'مثال: المعادي', 'text') +
+            field('كام كيلو', 'fqkm', state.fuelQkm || '', 'مثال: 30', 'tel', 'numeric') +
+          '</div>' +
+          '<div class="calcres" id="fuelq">' + fuelQuickHtml() + '</div>' +
+        '</div>' +
       '</div></div>';
   }
   function wirdCard() {
