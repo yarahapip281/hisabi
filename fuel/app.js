@@ -1186,7 +1186,7 @@
     // الفلوس كلها = المسافة × سعر الكيلو + الزيادة
     var perKmIn = num(f.perKm);
     var perKm = perKmIn > 0 ? perKmIn : r2(perL + oil + tyre + maint);
-    var hasRate = perKm > 0;
+    var hasRate = perKmIn > 0;
     var base = r2(perKm * km);
     var total = r2(base + xAdd + wash);
     return { perKm: perKm, perKmIn: perKmIn, hasRate: hasRate, base: base, xAdd: xAdd, band: band, total: total, price: price, kml: kml, hasFuel: hasFuel, liters: liters, fuelTrip: fuelTrip, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, wash: wash, washOn: washOn, washKm: cleanKm, washPrice: cleanPrice, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && hasFuel };
@@ -1597,10 +1597,10 @@
     var c = fuelCalc();
     var hasKm = c.km > 0;
     if (hasKm && !c.hasRate) {
-      return '<p class="fine" style="margin:8px 0 0">اكتب <b>سعر الكيلو</b> فوق (أو اضبطه من «تسعيرة») عشان يظهر لك المجموع.</p>';
+      return '<p class="fine" style="margin:8px 0 0">اضبط <b>سعر الكيلو</b> من «ضبط» عشان يظهر الحساب.</p>';
     }
     if (!hasKm) {
-      if (!c.hasRate) return '<p class="fine" style="margin:8px 0 0">اكتب سعر الكيلو فوق — أو اضبط سعر اللتر وكام كيلو العربية بتمشي في اللتر من علامة الضبط.</p>';
+      if (!c.hasRate) return '<p class="fine" style="margin:8px 0 0">اضبط <b>سعر الكيلو</b> من «ضبط» عشان يظهر الحساب.</p>';
       return '<p class="fine" style="margin:8px 0 0">اكتب «مشيت كام كيلو» فوق، ويظهر لك الحساب هنا.</p>';
     }
     return '<div class="fare"><span>الفلوس كلها (' + nfmt(c.km) + ' كم × ' + money(c.perKm) + ')</span><b>' + money(c.total) + '</b><small>ج.م</small></div>' +
@@ -1645,9 +1645,6 @@
     return '<div class="card">' + head +
       odo +
       field('مشيت كام كيلو؟', 'fkm', f.km, 'مثال: 15', 'tel', 'numeric') +
-      '<p class="sh">سعر الكيلو</p>' +
-      field('سعر الكيلو (ج.م) — اللي بتاخده على الكيلو', 'fperkm', f.perKm, 'مثال: 7', 'tel', 'numeric') +
-      '<p class="fine" style="margin:6px 0 0">لو سيبته فاضي، البرنامج بيحسبه من ضبط البنزين والصيانة.</p>' +
       '<div id="fuelres">' + fuelResHtml() + '</div>' +
       (state.fuelSaved ? '<p class="okmsg">الضبط اتحفظ ✓</p>' : '') +
       '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط المحفوظ — دوس «ضبط» فوق لو عايز تغيّره.</p>' +
@@ -1689,6 +1686,9 @@
     return '<div class="card">' + head +
       field('سعر البنزين للتر (ج.م)', 'fprice', f.price, '23', 'tel', 'numeric') +
       field('اللتر بيمشي كام كيلو', 'fkml', f.kml, 'مثال: 12', 'tel', 'numeric') +
+      '<p class="sh">سعر الكيلو اللي بتبيعه</p>' +
+      field('سعر الكيلو (ج.م) — اللي بتاخده على الكيلو', 'fperkm', f.perKm, 'مثال: 7', 'tel', 'numeric') +
+      '<p class="fine" style="margin:6px 0 0">لو سيبته فاضي، البرنامج بيحسبه من سعر اللتر والزيت والصيانة.</p>' +
       '<p class="sh">غيار الزيت</p>' +
       '<div class="fpair">' +
         field('الغيار بكام (ج.م)', 'foilprice', f.oilPrice, '1500', 'tel', 'numeric') +
