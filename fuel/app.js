@@ -1603,15 +1603,7 @@
     var big = hasKm ? money(c.total) : money(c.cost);
     var cap = hasKm ? ('الفلوس كلها (' + nfmt(c.km) + ' كم × ' + money(c.perKm) + ')') : 'تكلفة الكيلو';
     return '<div class="fare"><span>' + cap + '</span><b>' + big + '</b><small>ج.م</small></div>' +
-      '<div class="frow"><span>البنزين للكيلو</span><b>' + money(c.perL) + ' ج.م</b></div>' +
-      '<div class="frow"><span>الزيت للكيلو</span><b>' + money(c.oil) + ' ج.م</b></div>' +
-      '<div class="frow"><span>الكاوتش للكيلو</span><b>' + money(c.tyre) + ' ج.م</b></div>' +
-      '<div class="frow"><span>صيانة العربية للكيلو</span><b>' + money(c.maint) + ' ج.م</b></div>' +
-      '<div class="frow"><span>تكلفة الكيلو</span><b>' + money(c.cost) + ' ج.م</b></div>' +
-      (hasKm && c.hasFuel ? '<div class="frow"><span>بنزين المشوار (' + nfmt(c.km) + ' كم)</span><b>' + nfmt(c.liters) + ' لتر</b></div>' : '') +
-      (hasKm && c.hasFuel ? '<div class="frow"><span>تكلفة بنزين المشوار</span><b>' + money(c.fuelTrip) + ' ج.م</b></div>' : '') +
-      (hasKm ? '<div class="frow"><span>تكلفة المشوار (' + nfmt(c.km) + ' كم)</span><b>' + money(c.trip) + ' ج.م</b></div>' : '') +
-      (hasKm ? '<div class="frow"><span>المسافة × سعر الكيلو</span><b>' + money(c.base) + ' ج.م</b></div>' : '') +
+      (hasKm ? '<div class="frow"><span>تكلفة الكيلو</span><b>' + money(c.cost) + ' ج.م</b></div>' : '') +
       (hasKm && c.xAdd > 0 ? '<div class="frow addrow"><span>زيادة (' + (c.band === 'over' ? 'فوق 200 كم' : 'أقل من 200 كم') + ')</span><b>+' + money(c.xAdd) + ' ج.م</b></div>' : '') +
       (hasKm && c.wash > 0 ? '<div class="frow addrow"><span>غسيل (بعد ' + nfmt(c.washKm) + ' كم)</span><b>+' + money(c.wash) + ' ج.م</b></div>' : '') +
       (hasKm ? '<div class="frow addrow"><span>الفلوس كلها</span><b>' + money(c.total) + ' ج.م</b></div>' : '');
