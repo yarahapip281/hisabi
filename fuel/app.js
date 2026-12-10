@@ -1648,12 +1648,6 @@
       '<p class="sh">سعر الكيلو</p>' +
       field('سعر الكيلو (ج.م) — اللي بتاخده على الكيلو', 'fperkm', f.perKm, 'مثال: 7', 'tel', 'numeric') +
       '<p class="fine" style="margin:6px 0 0">لو سيبته فاضي، البرنامج بيحسبه من ضبط البنزين والصيانة.</p>' +
-      '<p class="sh">زيادة التسعيرة حسب المسافة</p>' +
-      '<div class="fpair">' +
-        field('أقل من 200 كم — زيادة (ج.م)', 'fxunder', f.xUnder, 'مثال: 50', 'tel', 'numeric') +
-        field('فوق 200 كم — زيادة (ج.م)', 'fxover', f.xOver, 'مثال: 100', 'tel', 'numeric') +
-      '</div>' +
-      '<p class="fine" style="margin:6px 0 0">الزيادة بتتحدد على «مشيت كام كيلو»: أقل من 200 كم بتاخد زيادة الشريحة الأولى، و200 كم أو أكتر بتاخد التانية.</p>' +
       '<div id="fuelres">' + fuelResHtml() + '</div>' +
       (state.fuelSaved ? '<p class="okmsg">الضبط اتحفظ ✓</p>' : '') +
       '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط المحفوظ — دوس «ضبط» فوق لو عايز تغيّره.</p>' +
@@ -1715,6 +1709,12 @@
         field('الصيانة بكام (ج.م)', 'fmaintprice', f.maintPrice, '1000', 'tel', 'numeric') +
         field('كل كام كيلو', 'fmaintkm', f.maintKm, '1000', 'tel', 'numeric') +
       '</div>' +
+      '<p class="sh">زيادة التسعيرة حسب المسافة</p>' +
+      '<div class="fpair">' +
+        field('أقل من 200 كم — زيادة (ج.م)', 'fxunder', f.xUnder, 'مثال: 50', 'tel', 'numeric') +
+        field('فوق 200 كم — زيادة (ج.م)', 'fxover', f.xOver, 'مثال: 100', 'tel', 'numeric') +
+      '</div>' +
+      '<p class="fine" style="margin:6px 0 0">الزيادة بتتحدد على «مشيت كام كيلو»: أقل من 200 كم بتاخد زيادة الشريحة الأولى، و200 كم أو أكتر بتاخد التانية.</p>' +
       '<p class="fine" style="margin:6px 0 0">الزيت والكاوتش والصيانة بيتحسبوا للكيلو: سعرهم ÷ الكيلومترات بتاعتهم. الغسيل بيتضاف مرة واحدة بس في «الفلوس كلها» لما «مشيت كام كيلو» تعدّي الرقم اللي بتكتبه في «بيعدي كام كيلو» — قبل كده مش بيتحسب.</p>' +
       '<p class="fine" style="margin:4px 0 0">التعديلات متتحفظش غير لما تدوس «حفظ».</p>' +
       '<button class="btn" id="fuel-save" type="button">حفظ</button>' +
@@ -2611,7 +2611,7 @@
     if (saveEl) saveEl.onclick = function () {
       var d = getData();
       var merged = {};
-      [['price', 23], ['kml', ''], ['oilPrice', 1500], ['oilKm', 4000], ['tyrePrice', 0], ['tyreKm', 0], ['maintPrice', 1000], ['maintKm', 1000], ['cleanPrice', 0], ['cleanKm', 0], ['km', '']].forEach(function (k) {
+      [['price', 23], ['kml', ''], ['oilPrice', 1500], ['oilKm', 4000], ['tyrePrice', 0], ['tyreKm', 0], ['maintPrice', 1000], ['maintKm', 1000], ['cleanPrice', 0], ['cleanKm', 0], ['km', ''], ['perKm', ''], ['xUnder', 0], ['xOver', 0], ['odo1', ''], ['odo2', ''], ['odo1Img', ''], ['odo2Img', '']].forEach(function (k) {
         merged[k[0]] = (state.fuelDraft && state.fuelDraft[k[0]] !== undefined) ? state.fuelDraft[k[0]] : ((d.fuel && d.fuel[k[0]] !== undefined) ? d.fuel[k[0]] : k[1]);
       });
       d.fuel = merged;
@@ -2622,7 +2622,7 @@
       state.fuelPage = 'main';
       render(); window.scrollTo(0, 0);
     };
-    [['fprice', 'price'], ['fkml', 'kml'], ['foilprice', 'oilPrice'], ['foilkm', 'oilKm'], ['ftyreprice', 'tyrePrice'], ['ftyrekm', 'tyreKm'], ['fcleanprice', 'cleanPrice'], ['fcleankm', 'cleanKm'], ['fmaintprice', 'maintPrice'], ['fmaintkm', 'maintKm'], ['fkm', 'km']].forEach(function (p) {
+    [['fprice', 'price'], ['fkml', 'kml'], ['foilprice', 'oilPrice'], ['foilkm', 'oilKm'], ['ftyreprice', 'tyrePrice'], ['ftyrekm', 'tyreKm'], ['fcleanprice', 'cleanPrice'], ['fcleankm', 'cleanKm'], ['fmaintprice', 'maintPrice'], ['fmaintkm', 'maintKm'], ['fxunder', 'xUnder'], ['fxover', 'xOver'], ['fkm', 'km']].forEach(function (p) {
       var fe = document.getElementById('f-' + p[0]);
       if (!fe) return;
       fe.oninput = function () {
