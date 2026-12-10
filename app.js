@@ -921,12 +921,19 @@
       '<button type="button" data-act="share">مشاركة</button>' +
       '<button type="button" data-act="logout" class="danger">تسجيل الخروج</button>' +
       '</div>' : '';
-    var head = '<div class="wrap"><div class="top"><h1>دفتر حسابات</h1>' +
+    var TOP = ['log', 'debt', 'mem', 'qur'], BOT = ['home', 'out', 'in', 'bal'];
+    var byId = {}; tabs.forEach(function (t) { byId[t[0]] = t; });
+    var topnav = '<div class="topnav">' + TOP.map(function (id) {
+      var t = byId[id];
+      return '<button class="topbtn' + (state.tab === id ? ' on' : '') + '" data-tab="' + id + '" aria-label="' + t[1] + '">' + t[1] + '</button>';
+    }).join('') + '</div>';
+    var head = '<div class="wrap"><div class="top">' + topnav +
       '<div class="topbtns"><button class="dots" id="menu" type="button" aria-label="القائمة" aria-haspopup="true" aria-expanded="' + (state.menu ? 'true' : 'false') + '">' + dots + '</button></div></div>' +
       menu +
       (state.shareMsg ? '<p class="sharemsg">' + esc(state.shareMsg) + '</p>' : '');
-    var nav = '<nav class="bottomnav">' + tabs.map(function (t) {
-      return '<button class="navbtn' + (state.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '" aria-label="' + t[1] + '">' +
+    var nav = '<nav class="bottomnav">' + BOT.map(function (id) {
+      var t = byId[id];
+      return '<button class="navbtn' + (state.tab === id ? ' on' : '') + '" data-tab="' + id + '" aria-label="' + t[1] + '">' +
         '<span class="navic">' + t[2] + '</span><span class="navtx">' + t[1] + '</span></button>';
     }).join('') + '</nav>';
     return head + body() + '</div>' + nav;

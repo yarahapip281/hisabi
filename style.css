@@ -36,7 +36,12 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 .intro{margin:10px 0 6px;text-align:center;font-size:14px;color:#5b6b5f}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
 .seg .tab{min-height:42px}
-.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px}
+.topnav{display:flex;gap:5px;flex:1 1 auto;min-width:0}
+.topbtn{flex:1 1 0;min-width:0;min-height:40px;border:1px solid #cfe0d5;background:#fff;border-radius:11px;font-family:inherit;font-size:12px;font-weight:700;color:#1b2a41;padding:4px 2px;line-height:1.2;white-space:normal;overflow-wrap:break-word;text-align:center}
+.topbtn.on{background:#2f6f4f;border-color:#2f6f4f;color:#fff}
+@media (max-width:345px){.topnav{gap:4px}.topbtn{font-size:10.5px;padding:4px 1px;letter-spacing:-0.1px}.top .dots{width:32px;height:32px}}
+
 .out{font-size:13px;color:#b91c1c;background:#fff;border:1px solid #f0d4d4;border-radius:10px;padding:6px 10px;font-family:inherit}
 .rem{display:flex;align-items:center;gap:8px;margin:12px 0 4px;font-size:14px;color:#4b5563}
 .rem input{width:20px;height:20px;accent-color:#2f6f4f;margin:0}
