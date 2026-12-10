@@ -1185,8 +1185,13 @@
     var xUnder = num(f.xUnder), xOver = num(f.xOver);
     var band = km >= 200 ? 'over' : 'under';
     var xAdd = km > 0 ? r2(band === 'over' ? xOver : xUnder) : 0;
-    var total = r2(trip + xAdd);
-    return { xAdd: xAdd, band: band, total: total, price: price, kml: kml, hasFuel: hasFuel, liters: liters, fuelTrip: fuelTrip, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, clean: clean, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && hasFuel };
+    // الفلوس كلها = المسافة × سعر الكيلو + الزيادة
+    var perKmIn = num(f.perKm);
+    var perKm = perKmIn > 0 ? perKmIn : r2(perL + oil + tyre + maint + clean);
+    var hasRate = perKm > 0;
+    var base = r2(perKm * km);
+    var total = r2(base + xAdd);
+    return { perKm: perKm, perKmIn: perKmIn, hasRate: hasRate, base: base, xAdd: xAdd, band: band, total: total, price: price, kml: kml, hasFuel: hasFuel, liters: liters, fuelTrip: fuelTrip, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, clean: clean, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && hasFuel };
   }
   function fuelCalc() {
     var f = state.fuelDraft || getData().fuel || {};
@@ -1592,10 +1597,13 @@
   }
   function fuelResHtml() {
     var c = fuelCalc();
-    if (!c.ok) return '<p class="fine" style="margin:8px 0 0">لسه محتاج تضبط سعر اللتر وكام كيلو العربية بتمشي في اللتر — دوس علامة الضبط فوق.</p>';
     var hasKm = c.km > 0;
+    if (hasKm && !c.hasRate) {
+      return '<p class="fine" style="margin:8px 0 0">اكتب <b>سعر الكيلو</b> فوق (أو اضبطه من «تسعيرة») عشان يظهر لك المجموع.</p>';
+    }
+    if (!c.ok && !c.hasRate) return '<p class="fine" style="margin:8px 0 0">اكتب سعر الكيلو فوق — أو اضبط سعر اللتر وكام كيلو العربية بتمشي في اللتر من علامة الضبط.</p>';
     var big = hasKm ? money(c.total) : money(c.cost);
-    var cap = hasKm ? ('تكلفة مشوار ' + nfmt(c.km) + ' كم') : 'تكلفة الكيلو';
+    var cap = hasKm ? ('الفلوس كلها (' + nfmt(c.km) + ' كم × ' + money(c.perKm) + ')') : 'تكلفة الكيلو';
     return '<div class="fare"><span>' + cap + '</span><b>' + big + '</b><small>ج.م</small></div>' +
       '<div class="frow"><span>البنزين للكيلو</span><b>' + money(c.perL) + ' ج.م</b></div>' +
       '<div class="frow"><span>الزيت للكيلو</span><b>' + money(c.oil) + ' ج.م</b></div>' +
@@ -1603,11 +1611,12 @@
       '<div class="frow"><span>صيانة العربية للكيلو</span><b>' + money(c.maint) + ' ج.م</b></div>' +
       '<div class="frow"><span>نظافة العربية للكيلو</span><b>' + money(c.clean) + ' ج.م</b></div>' +
       '<div class="frow"><span>تكلفة الكيلو</span><b>' + money(c.cost) + ' ج.م</b></div>' +
-      (hasKm ? '<div class="frow"><span>بنزين المشوار (' + nfmt(c.km) + ' كم)</span><b>' + nfmt(c.liters) + ' لتر</b></div>' : '') +
-      (hasKm ? '<div class="frow"><span>تكلفة بنزين المشوار</span><b>' + money(c.fuelTrip) + ' ج.م</b></div>' : '') +
+      (hasKm && c.hasFuel ? '<div class="frow"><span>بنزين المشوار (' + nfmt(c.km) + ' كم)</span><b>' + nfmt(c.liters) + ' لتر</b></div>' : '') +
+      (hasKm && c.hasFuel ? '<div class="frow"><span>تكلفة بنزين المشوار</span><b>' + money(c.fuelTrip) + ' ج.م</b></div>' : '') +
       (hasKm ? '<div class="frow"><span>تكلفة المشوار (' + nfmt(c.km) + ' كم)</span><b>' + money(c.trip) + ' ج.م</b></div>' : '') +
+      (hasKm ? '<div class="frow"><span>المسافة × سعر الكيلو</span><b>' + money(c.base) + ' ج.م</b></div>' : '') +
       (hasKm && c.xAdd > 0 ? '<div class="frow addrow"><span>زيادة (' + (c.band === 'over' ? 'فوق 200 كم' : 'أقل من 200 كم') + ')</span><b>+' + money(c.xAdd) + ' ج.م</b></div>' : '') +
-      (hasKm && c.xAdd > 0 ? '<div class="frow addrow"><span>الإجمالي بالزيادة</span><b>' + money(c.total) + ' ج.م</b></div>' : '');
+      (hasKm ? '<div class="frow addrow"><span>الفلوس كلها</span><b>' + money(c.total) + ' ج.م</b></div>' : '');
   }
   function fuelView() {
     if (state.fuelPage === 'set') return fuelSetPage();
@@ -1647,6 +1656,9 @@
     return '<div class="card">' + head +
       odo +
       field('مشيت كام كيلو؟', 'fkm', f.km, 'مثال: 15', 'tel', 'numeric') +
+      '<p class="sh">سعر الكيلو</p>' +
+      field('سعر الكيلو (ج.م) — اللي بتاخده على الكيلو', 'fperkm', f.perKm, 'مثال: 7', 'tel', 'numeric') +
+      '<p class="fine" style="margin:6px 0 0">لو سيبته فاضي، البرنامج بيحسبه من ضبط البنزين والصيانة.</p>' +
       '<p class="sh">زيادة التسعيرة حسب المسافة</p>' +
       '<div class="fpair">' +
         field('أقل من 200 كم — زيادة (ج.م)', 'fxunder', f.xUnder, 'مثال: 50', 'tel', 'numeric') +
@@ -2617,7 +2629,7 @@
         if (box) box.innerHTML = fuelResHtml();
       };
     });
-    [['fxunder', 'xUnder'], ['fxover', 'xOver']].forEach(function (p2) {
+    [['fperkm', 'perKm'], ['fxunder', 'xUnder'], ['fxover', 'xOver']].forEach(function (p2) {
       var fe = document.getElementById('f-' + p2[0]);
       if (!fe) return;
       fe.oninput = function () {
