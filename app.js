@@ -1350,6 +1350,18 @@
     if (!state.quoteBlob) { state.qErr = 'اعمل الصورة الأول — دوس «إصدار صورة».'; render(); return; }
     var fname = 'اسعار-المشاوير.png', file = null, canShare = false;
     try { file = new File([state.quoteBlob], fname, { type: 'image/png' }); } catch (e) {}
+    var NAT = null;
+    try { NAT = (window.NativeNotify && window.NativeNotify.saveImage) ? window.NativeNotify : null; } catch (e) { NAT = null; }
+    if (NAT) {
+      var rr = '';
+      try { rr = String(NAT.saveImage(state.quoteImg, fname) || ''); } catch (e) { rr = 'err:' + e; }
+      if (rr.indexOf('ok') === 0) {
+        state.qNote = 'الصورة اتحفظت في صور تليفونك جوّه فولدر «حسابي».';
+        render();
+        return;
+      }
+      state.qNote = 'مش عارف أحفظها في الصور (' + rr + ') — جرّب تاني.';
+    }
     try { canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { canShare = false; }
     if (canShare) {
       try {
