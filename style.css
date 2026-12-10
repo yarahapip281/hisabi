@@ -96,8 +96,9 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 .gear.on{background:#2f6f4f;border-color:#2f6f4f;color:#fff}
 .fset{background:#f7fbf8;border:1px solid #dcebe1;border-radius:14px;padding:6px 10px 10px;margin:0 0 10px}
 .sh{font-size:13px;font-weight:800;color:#0f6b3d;margin:10px 0 0}
-.qbtn{min-height:34px;padding:0 10px;border:1px solid #cfe3d6;background:#fff;color:#1b2a41;border-radius:10px;font-family:inherit;font-weight:800;font-size:12.5px}
+.qbtn{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 10px;border:1px solid #cfe3d6;background:#fff;color:#1b2a41;border-radius:10px;font-family:inherit;font-weight:800;font-size:12.5px}
 .qbtn.on{background:#2f6f4f;border-color:#2f6f4f;color:#fff}
+.backbtn{min-height:34px;padding:0 12px;border:1px solid #cfe3d6;background:#fff;color:#1b2a41;border-radius:10px;font-family:inherit;font-weight:800;font-size:12.5px}
 .qrow{display:flex;gap:8px;align-items:flex-end}
 .qrow .field{flex:1 1 auto;min-width:0}
 .qrow .qsave{flex:0 0 auto;width:auto;padding:0 16px;margin:0 0 8px;min-height:44px;font-size:15px}

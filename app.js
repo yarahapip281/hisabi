@@ -1209,62 +1209,70 @@
       (hasKm ? '<div class="frow"><span>تكلفة بنزين المشوار</span><b>' + money(c.fuelTrip) + ' ج.م</b></div>' : '') +
       (hasKm ? '<div class="frow"><span>تكلفة المشوار (' + nfmt(c.km) + ' كم)</span><b>' + money(c.trip) + ' ج.م</b></div>' : '');
   }
-  function fuelView() { return fuelCard(); }
-  function fuelCard() {
-    var saved = getData().fuel || {};
-    var open = state.fuelOpen === undefined ? !(num(saved.kml) > 0) : !!state.fuelOpen;
-    var f = (open && state.fuelDraft) ? state.fuelDraft : saved;
-    var gearIco = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>';
-    var qOpen = !!state.quoteOpen;
+  function fuelView() {
+    if (state.fuelPage === 'set') return fuelSetPage();
+    if (state.fuelPage === 'quote') return fuelQuotePage();
+    return fuelMainPage();
+  }
+  var GEAR_ICO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>';
+  function backBtn() { return '<button class="backbtn" id="fuel-back" type="button">رجوع</button>'; }
+  function fuelMainPage() {
+    var f = getData().fuel || {};
     var head = '<div class="fhead"><div class="fheadbtns">' +
-      '<button class="gear' + (open ? ' on' : '') + '" id="fuel-gear" type="button" data-fopen="' + (open ? '1' : '0') + '" aria-label="ضبط حساب البنزين" aria-expanded="' + (open ? 'true' : 'false') + '">' + gearIco + '</button>' +
-      '<button class="qbtn' + (qOpen ? ' on' : '') + '" id="quote-btn" type="button" aria-expanded="' + (qOpen ? 'true' : 'false') + '">تسعيرة</button>' +
+      '<button class="qbtn" id="fuel-go-set" type="button">' + GEAR_ICO + ' ضبط</button>' +
+      '<button class="qbtn" id="quote-btn" type="button">تسعيرة</button>' +
       '</div><h2>حساب البنزين</h2></div>';
-    var settings = open ? '<div class="fset"><p class="ttl" style="margin:2px 0 6px">الضبط</p>' +
-        field('سعر البنزين للتر (ج.م)', 'fprice', f.price, '23', 'tel', 'numeric') +
-        field('اللتر بيمشي كام كيلو', 'fkml', f.kml, 'مثال: 12', 'tel', 'numeric') +
-        '<p class="sh">غيار الزيت</p>' +
-        '<div class="fpair">' +
-          field('الغيار بكام (ج.م)', 'foilprice', f.oilPrice, '1500', 'tel', 'numeric') +
-          field('بيمشي كام كيلو', 'foilkm', f.oilKm, '4000', 'tel', 'numeric') +
-        '</div>' +
-        '<p class="sh">الكاوتش</p>' +
-        '<div class="fpair">' +
-          field('الطقم بكام (ج.م)', 'ftyreprice', f.tyrePrice, '0', 'tel', 'numeric') +
-          field('بيعمل كام كيلو', 'ftyrekm', f.tyreKm, '0', 'tel', 'numeric') +
-        '</div>' +
-        '<p class="sh">نظافة العربية</p>' +
-        '<div class="fpair">' +
-          field('الغسيل بكام (ج.م)', 'fcleanprice', f.cleanPrice, '0', 'tel', 'numeric') +
-          field('بيعدي كام كيلو', 'fcleankm', f.cleanKm, '0', 'tel', 'numeric') +
-        '</div>' +
-        '<p class="sh">صيانة العربية</p>' +
-        '<div class="fpair">' +
-          field('الصيانة بكام (ج.م)', 'fmaintprice', f.maintPrice, '1000', 'tel', 'numeric') +
-          field('كل كام كيلو', 'fmaintkm', f.maintKm, '1000', 'tel', 'numeric') +
-        '</div>' +
-        '<p class="fine" style="margin:6px 0 0">كل بند بيتحسب للكيلو لوحده: سعره ÷ الكيلومترات بتاعته. الكاوتش والنظافة لو صفر مش هيتحسبوا.</p>' +
-        '<p class="fine" style="margin:4px 0 0">التعديلات متتحفظش غير لما تدوس «حفظ».</p>' +
-        '<button class="btn" id="fuel-save" type="button">حفظ</button>' +
-        '<button class="tiny" id="fuel-close" type="button" style="width:100%;margin-top:8px">قفل الضبط</button></div>' : '';
-    var quoteBox = qOpen ? '<div class="fset qset"><p class="ttl" style="margin:2px 0 6px">تسعيرة</p>' +
-        field('المكان', 'qplace', state.quotePlace || '', 'مثال: الزقازيق', 'text') +
-        field('كام كيلو', 'qkm', state.quoteKm || '', 'مثال: 30', 'tel', 'numeric') +
-        '<div class="qrow">' +
-          '<label class="field"><span>التسعيرة</span><input id="f-qprice" type="text" readonly value="' + esc(quotePriceText()) + '" placeholder="بتطلع لوحدها"></label>' +
-          '<button class="btn qsave" id="quote-save" type="button">حفظ</button>' +
-        '</div>' +
-        (state.qErr ? '<p class="err">' + esc(state.qErr) + '</p>' : '') +
-        (state.qMsg ? '<p class="okmsg">التسعيرة اتحفظت ✓</p>' : '') +
-        '<p class="sh" style="margin-top:10px">التسعيرات المحفوظة</p>' +
-        '<div id="quotes">' + quotesHtml() + '</div>' +
-        '<button class="tiny" id="quote-close" type="button" style="width:100%;margin-top:8px">قفل</button></div>' : '';
-    return '<div class="card">' + head + quoteBox + settings +
+    return '<div class="card">' + head +
       field('مشيت كام كيلو؟', 'fkm', f.km, 'مثال: 15', 'tel', 'numeric') +
       '<div id="fuelres">' + fuelResHtml() + '</div>' +
       (state.fuelSaved ? '<p class="okmsg">الضبط اتحفظ ✓</p>' : '') +
-      '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط اللي جوّه علامة الضبط فوق.</p>' +
+      '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط المحفوظ — دوس «ضبط» فوق لو عايز تغيّره.</p>' +
       '</div>';
+  }
+  function fuelSetPage() {
+    var f = state.fuelDraft || getData().fuel || {};
+    var head = '<div class="fhead"><div class="fheadbtns">' + backBtn() + '</div><h2>ضبط البنزين</h2></div>';
+    return '<div class="card">' + head +
+      field('سعر البنزين للتر (ج.م)', 'fprice', f.price, '23', 'tel', 'numeric') +
+      field('اللتر بيمشي كام كيلو', 'fkml', f.kml, 'مثال: 12', 'tel', 'numeric') +
+      '<p class="sh">غيار الزيت</p>' +
+      '<div class="fpair">' +
+        field('الغيار بكام (ج.م)', 'foilprice', f.oilPrice, '1500', 'tel', 'numeric') +
+        field('بيمشي كام كيلو', 'foilkm', f.oilKm, '4000', 'tel', 'numeric') +
+      '</div>' +
+      '<p class="sh">الكاوتش</p>' +
+      '<div class="fpair">' +
+        field('الطقم بكام (ج.م)', 'ftyreprice', f.tyrePrice, '0', 'tel', 'numeric') +
+        field('بيعمل كام كيلو', 'ftyrekm', f.tyreKm, '0', 'tel', 'numeric') +
+      '</div>' +
+      '<p class="sh">نظافة العربية</p>' +
+      '<div class="fpair">' +
+        field('الغسيل بكام (ج.م)', 'fcleanprice', f.cleanPrice, '0', 'tel', 'numeric') +
+        field('بيعدي كام كيلو', 'fcleankm', f.cleanKm, '0', 'tel', 'numeric') +
+      '</div>' +
+      '<p class="sh">صيانة العربية</p>' +
+      '<div class="fpair">' +
+        field('الصيانة بكام (ج.م)', 'fmaintprice', f.maintPrice, '1000', 'tel', 'numeric') +
+        field('كل كام كيلو', 'fmaintkm', f.maintKm, '1000', 'tel', 'numeric') +
+      '</div>' +
+      '<p class="fine" style="margin:6px 0 0">كل بند بيتحسب للكيلو لوحده: سعره ÷ الكيلومترات بتاعته. الكاوتش والنظافة لو صفر مش هيتحسبوا.</p>' +
+      '<p class="fine" style="margin:4px 0 0">التعديلات متتحفظش غير لما تدوس «حفظ».</p>' +
+      '<button class="btn" id="fuel-save" type="button">حفظ</button></div>';
+  }
+  function fuelQuotePage() {
+    var head = '<div class="fhead"><div class="fheadbtns">' + backBtn() + '</div><h2>تسعيرة</h2></div>';
+    return '<div class="card">' + head +
+      field('المكان', 'qplace', state.quotePlace || '', 'مثال: الزقازيق', 'text') +
+      field('كام كيلو', 'qkm', state.quoteKm || '', 'مثال: 30', 'tel', 'numeric') +
+      '<div class="qrow">' +
+        '<label class="field"><span>التسعيرة</span><input id="f-qprice" type="text" readonly value="' + esc(quotePriceText()) + '" placeholder="بتطلع لوحدها"></label>' +
+        '<button class="btn qsave" id="quote-save" type="button">حفظ</button>' +
+      '</div>' +
+      (state.qErr ? '<p class="err">' + esc(state.qErr) + '</p>' : '') +
+      (state.qMsg ? '<p class="okmsg">التسعيرة اتحفظت ✓</p>' : '') +
+      '<p class="sh" style="margin-top:10px">التسعيرات المحفوظة</p>' +
+      '<div id="quotes">' + quotesHtml() + '</div>' +
+      '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط المحفوظ من صفحة «ضبط».</p></div>';
   }
   function wirdCard() {
     var w = getData().wird || { pos: 1, pages: 1, done: 0, day: '' };
@@ -2089,22 +2097,24 @@
       state.tab = 'qur'; state.qview = 'read'; state.qpage = lastPage(); rememberPage(state.qpage); render();
     };
     var fsave = null;
-    var gearEl = document.getElementById('fuel-gear');
-    if (gearEl) gearEl.onclick = function () {
-      // الترس بيفتح الضبط بس. القفل بقى بزرار «قفل الضبط» أو «حفظ» — عشان أي لمسة زيادة
-      // (الموبايل ساعات بيطلع كليكتين على نفس اللمسة) ما تقفلش الضبط وهو بيكتب.
-      if (gearEl.getAttribute('data-fopen') === '1') return;
-      state.fuelSaved = false;
+    var goSet = document.getElementById('fuel-go-set');
+    if (goSet) goSet.onclick = function () {
       state.fuelDraft = JSON.parse(JSON.stringify(getData().fuel || {}));
-      state.fuelOpen = true;
-      render();
-    };
-    var closeEl = document.getElementById('fuel-close');
-    if (closeEl) closeEl.onclick = function () {
       state.fuelSaved = false;
-      state.fuelOpen = false;
-      state.fuelDraft = null;
-      render();
+      state.fuelPage = 'set';
+      render(); window.scrollTo(0, 0);
+    };
+    var qBtn = document.getElementById('quote-btn');
+    if (qBtn) qBtn.onclick = function () {
+      state.qMsg = false; state.qErr = '';
+      state.fuelPage = 'quote';
+      render(); window.scrollTo(0, 0);
+    };
+    var backEl = document.getElementById('fuel-back');
+    if (backEl) backEl.onclick = function () {
+      if (state.fuelPage === 'set') { state.fuelDraft = null; state.fuelSaved = false; }
+      state.fuelPage = 'main';
+      render(); window.scrollTo(0, 0);
     };
     var saveEl = document.getElementById('fuel-save');
     if (saveEl) saveEl.onclick = function () {
@@ -2117,9 +2127,9 @@
       d.fuelUpd = Date.now();
       setData(d);
       state.fuelDraft = null;
-      state.fuelOpen = false;
       state.fuelSaved = true;
-      render();
+      state.fuelPage = 'main';
+      render(); window.scrollTo(0, 0);
     };
     [['fprice', 'price'], ['fkml', 'kml'], ['foilprice', 'oilPrice'], ['foilkm', 'oilKm'], ['ftyreprice', 'tyrePrice'], ['ftyrekm', 'tyreKm'], ['fcleanprice', 'cleanPrice'], ['fcleankm', 'cleanKm'], ['fmaintprice', 'maintPrice'], ['fmaintkm', 'maintKm'], ['fkm', 'km']].forEach(function (p) {
       var fe = document.getElementById('f-' + p[0]);
@@ -2128,7 +2138,6 @@
         var key = p[1], val = fe.value;
         if (key !== 'km' && state.fuelDraft) {
           state.fuelDraft[key] = val;
-          state.fuelSaved = false;
         } else {
           var d = getData();
           if (!d.fuel || typeof d.fuel !== 'object') d.fuel = {};
@@ -2142,14 +2151,6 @@
         if (box) box.innerHTML = fuelResHtml();
       };
     });
-    var qBtn = document.getElementById('quote-btn');
-    if (qBtn) qBtn.onclick = function () {
-      if (state.quoteOpen) return;
-      state.quoteOpen = true; state.qMsg = false; state.qErr = '';
-      render();
-    };
-    var qClose = document.getElementById('quote-close');
-    if (qClose) qClose.onclick = function () { state.quoteOpen = false; state.qErr = ''; render(); };
     var qPl = document.getElementById('f-qplace');
     if (qPl) qPl.oninput = function () { state.quotePlace = qPl.value; };
     var qKmEl = document.getElementById('f-qkm');
