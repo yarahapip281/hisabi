@@ -821,7 +821,7 @@
       }).join('') : '<p class="fine">بجيب الأذكار…</p>') +
       '<p class="fine">المصدر: حصن المسلم من أذكار الكتاب والسنة — د. سعيد بن علي بن وهف القحطاني.</p></div>' +
       '<div class="card"><div class="box notif"><p class="ttl">إشعارات القرآن والأذكار</p>' +
-      (nat() ? natStatus() : '<p class="fine">الإشعارات بتشتغل من تطبيق «دفتر حسابات» على التليفون.</p>') +
+      (nat() ? natStatus() : '<p class="fine">الإشعارات بتشتغل من تطبيق «تسعيرة» على التليفون.</p>') +
       setRow('wirdOn', 'وِرد يومي', 'إشعار بصفحة النهارده', 'wirdTime') +
       setRow('sabahOn', 'أذكار الصباح', 'إشعار كل يوم', 'sabahTime') +
       setRow('masaOn', 'أذكار المساء', 'إشعار كل يوم', 'masaTime') +
@@ -927,7 +927,7 @@
     var us = users();
     var setup = us.length === 0 && state.mode !== 'login';
     if (setup) {
-      return '<div class="wrap"><h1>دفتر حسابات</h1><div class="card"><h2>أول مرة — اعمل حسابك</h2>' +
+      return '<div class="wrap"><h1>تسعيرة</h1><div class="card"><h2>أول مرة — اعمل حسابك</h2>' +
         field('رقم التليفون', 'user', state.setupPhone, '01xxxxxxxxx', 'tel', 'tel') +
         field('الاسم (اختياري)', 'name', state.setupName, 'اسمك') +
         field('الباسورد (4 أو 6 أرقام)', 'pass', state.setupPass, '4 أو 6', 'tel', 'numeric') +
@@ -938,7 +938,7 @@
         '<p class="fine">كل حساب بيشوف بياناته هو بس — مفيش حد بيشوف بيانات حد.</p>' +
         '<button class="tiny" id="to-login" style="width:100%;margin-top:8px">عندي حساب بالفعل</button></div></div>';
     }
-    return '<div class="wrap"><h1>دفتر حسابات</h1><div class="card"><h2>تسجيل الدخول</h2>' +
+    return '<div class="wrap"><h1>تسعيرة</h1><div class="card"><h2>تسجيل الدخول</h2>' +
       field('رقم التليفون', 'luser', state.loginPhone, '01xxxxxxxxx', 'tel', 'tel') +
       field('الباسورد', 'lpass', state.loginPass, '4 أو 6', 'password', 'numeric') +
       (state.err ? '<p class="err">' + esc(state.err) + '</p>' : '') +
@@ -1326,7 +1326,7 @@
       while (x.measureText(place).width > 470 && fs > 24);
       x.fillText(place, W - 130, y + rowH / 2 + 17);
       var pw = x.measureText(place).width;
-      var price = nfmt(quotePriceFor(t)) + ' ج.م';
+      var price = money(quotePriceFor(t)) + ' ج.م';
       x.textAlign = 'left'; x.fillStyle = '#e5c25c';
       x.font = '700 50px "Noto Kufi Arabic","Noto Naskh Arabic",system-ui,sans-serif';
       x.fillText(price, 130, y + rowH / 2 + 18);
@@ -1342,7 +1342,9 @@
     // ٧) تذييل
     x.textAlign = 'center'; x.fillStyle = 'rgba(217,180,74,0.9)';
     x.font = '600 34px "Noto Kufi Arabic","Noto Naskh Arabic",system-ui,sans-serif';
-    x.fillText('دفتر حسابات', W / 2, H - 80);
+    x.fillText('الأسعار ابتدائية', W / 2, H - 104);
+    x.font = '600 30px "Noto Kufi Arabic","Noto Naskh Arabic",system-ui,sans-serif';
+    x.fillText('المحاسبة بالكيلومتر', W / 2, H - 62);
     return cv;
   }
   function makeQuoteImage() {
@@ -1392,7 +1394,7 @@
           var rr = '';
           try { rr = String(NAT.saveImage(String(rd.result || ''), fname) || ''); } catch (e) { rr = 'err:' + e; }
           if (rr.indexOf('ok') === 0) {
-            state.qNote = 'الصورة اتحفظت في صور تليفونك جوّه فولدر «حسابي».';
+            state.qNote = 'الصورة اتحفظت في صور تليفونك جوّه فولدر «تسعيرة».';
             state.qErr = '';
           } else {
             state.qErr = 'مش عارف أحفظها في الصور (' + rr + ') — جرّب تاني.';
@@ -2820,15 +2822,15 @@
 
   function appUrl() {
     if (/^https?:/.test(location.protocol)) return location.origin + location.pathname;
-    return 'https://yarahapip281.github.io/hisabi/';
+    return 'https://yarahapip281.github.io/hisabi/fuel/';
   }
 
   function shareApp() {
     var url = appUrl();
-    var text = 'حسابي — برنامج لتنظيم المصاري والالتزامات والمواعيد. افتحه من الرابط ده:';
+    var text = 'تسعيرة — برنامج حساب تسعيرة المشاوير. افتحه من الرابط ده:';
     if (navigator.share) {
       try {
-        navigator.share({ title: 'حسابي', text: text, url: url }).catch(function () {});
+        navigator.share({ title: 'تسعيرة', text: text, url: url }).catch(function () {});
         return;
       } catch (e) {}
     }
