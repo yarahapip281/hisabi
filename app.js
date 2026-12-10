@@ -1117,29 +1117,26 @@
   }
   function fuelCalc() {
     var f = getData().fuel || {};
-    var price = num(f.price), kml = num(f.kml), dep = num(f.dep), mg = num(f.margin), km = num(f.km);
+    var price = num(f.price), kml = num(f.kml), dep = num(f.dep), km = num(f.km);
     var oilPrice = num(f.oilPrice), oilKm = num(f.oilKm);
     var perL = kml > 0 ? price / kml : 0;
     var oil = oilKm > 0 ? oilPrice / oilKm : 0;
     var cost = perL + oil + dep;
-    var tripCost = r2(cost * km);
-    var marginAmt = r2(tripCost * mg / 100);
-    var total = r2(tripCost + marginAmt);
-    return { price: price, kml: kml, oilPrice: oilPrice, oilKm: oilKm, oil: oil, dep: dep, mg: mg, km: km, perL: perL, cost: cost, tripCost: tripCost, marginAmt: marginAmt, total: total, ok: price > 0 && kml > 0 };
+    var trip = r2(cost * km);
+    return { price: price, kml: kml, oilPrice: oilPrice, oilKm: oilKm, oil: oil, dep: dep, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && kml > 0 };
   }
   function fuelResHtml() {
     var c = fuelCalc();
     if (!c.ok) return '<p class="fine" style="margin:8px 0 0">لسه محتاج تضبط سعر اللتر وكام كيلو العربية بتمشي في اللتر — دوس علامة الضبط فوق.</p>';
     var hasKm = c.km > 0;
-    var big = hasKm ? money(c.total) : money(c.cost);
-    var cap = hasKm ? ('مشوار ' + nfmt(c.km) + ' كم') : 'تكلفة الكيلو';
+    var big = hasKm ? money(c.trip) : money(c.cost);
+    var cap = hasKm ? ('تكلفة مشوار ' + nfmt(c.km) + ' كم') : 'تكلفة الكيلو';
     return '<div class="fare"><span>' + cap + '</span><b>' + big + '</b><small>ج.م</small></div>' +
       '<div class="frow"><span>البنزين للكيلو</span><b>' + money(c.perL) + ' ج.م</b></div>' +
       '<div class="frow"><span>الزيت للكيلو</span><b>' + money(c.oil) + ' ج.م</b></div>' +
       '<div class="frow"><span>الهلاك للكيلو</span><b>' + money(c.dep) + ' ج.م</b></div>' +
       '<div class="frow"><span>تكلفة الكيلو</span><b>' + money(c.cost) + ' ج.م</b></div>' +
-      (hasKm ? '<div class="frow"><span>تكلفة المشوار (' + nfmt(c.km) + ' كم)</span><b>' + money(c.tripCost) + ' ج.م</b></div>' +
-        '<div class="frow"><span>هامش الربح ' + nfmt(c.mg) + '% على المشوار</span><b>+' + money(c.marginAmt) + ' ج.م</b></div>' : '');
+      (hasKm ? '<div class="frow"><span>تكلفة المشوار (' + nfmt(c.km) + ' كم)</span><b>' + money(c.trip) + ' ج.م</b></div>' : '');
   }
   function fuelView() { return fuelCard(); }
   function fuelCard() {
@@ -1152,11 +1149,8 @@
         field('العربية بتمشي كام كيلو في اللتر', 'fkml', f.kml, 'مثال: 12', 'tel', 'numeric') +
         field('غيار الزيت بكام (ج.م)', 'foilprice', f.oilPrice, '1500', 'tel', 'numeric') +
         field('الغيار بيمشي كام كيلو', 'foilkm', f.oilKm, '4000', 'tel', 'numeric') +
-        '<div class="fpair">' +
-          field('هلاك للكيلو (ج.م)', 'fdep', f.dep, '1', 'tel', 'numeric') +
-          field('هامش الربح % (على المشوار)', 'fmargin', f.margin, '50', 'tel', 'numeric') +
-        '</div>' +
-        '<p class="fine" style="margin:2px 0 0">تكلفة الزيت للكيلو بتتحسب لوحدها: سعر الغيار ÷ الكيلومترات. وهامش الربح بيتحسب على المشوار كله بعد ما تتجمع تكلفته، مش على الكيلو. الضبط ده بيتحفظ على حسابك ومش بيظهر بره.</p></div>' : '';
+        field('هلاك للكيلو (ج.م)', 'fdep', f.dep, '1', 'tel', 'numeric') +
+        '<p class="fine" style="margin:2px 0 0">تكلفة الزيت للكيلو بتتحسب لوحدها: سعر الغيار ÷ الكيلومترات. الضبط ده بيتحفظ على حسابك ومش بيظهر بره.</p></div>' : '';
     return '<div class="card">' + head + settings +
       field('مشيت كام كيلو؟', 'fkm', f.km, 'مثال: 15', 'tel', 'numeric') +
       '<div id="fuelres">' + fuelResHtml() + '</div>' +
@@ -1990,7 +1984,7 @@
       state.fuelOpen = gearEl.getAttribute('data-fopen') !== '1';
       render();
     };
-    [['fprice', 'price'], ['fkml', 'kml'], ['foilprice', 'oilPrice'], ['foilkm', 'oilKm'], ['fdep', 'dep'], ['fmargin', 'margin'], ['fkm', 'km']].forEach(function (p) {
+    [['fprice', 'price'], ['fkml', 'kml'], ['foilprice', 'oilPrice'], ['foilkm', 'oilKm'], ['fdep', 'dep'], ['fkm', 'km']].forEach(function (p) {
       var fe = document.getElementById('f-' + p[0]);
       if (!fe) return;
       fe.oninput = function () {
