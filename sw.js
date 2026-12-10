@@ -1,5 +1,5 @@
-const CACHE = 'hisabi-v107';
-const SHELL = ['./', 'index.html', 'app.js?v=102', 'style.css?v=57', 'quote-bg.jpg', 'manifest.webmanifest', 'adhkar.js?v=2', 'quran.js?v=1', 'icon-192.png', 'icon-512.png', 'fonts/amiri-quran.woff2'];
+const CACHE = 'hisabi-v110';
+const SHELL = ['./', 'index.html', 'app.js?v=105', 'style.css?v=58', 'quote-bg.jpg', 'manifest.webmanifest', 'adhkar.js?v=2', 'quran.js?v=1', 'icon-192.png', 'icon-512.png', 'fonts/amiri-quran.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {

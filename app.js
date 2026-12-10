@@ -1181,7 +1181,12 @@
     var clean = cleanKm > 0 ? cleanPrice / cleanKm : 0;
     var cost = perL + oil + tyre + maint + clean;
     var trip = r2(cost * km);
-    return { price: price, kml: kml, hasFuel: hasFuel, liters: liters, fuelTrip: fuelTrip, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, clean: clean, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && hasFuel };
+    // زيادة التسعيرة بشريحتين: أقل من 200 كم / 200 كم أو أكتر
+    var xUnder = num(f.xUnder), xOver = num(f.xOver);
+    var band = km >= 200 ? 'over' : 'under';
+    var xAdd = km > 0 ? r2(band === 'over' ? xOver : xUnder) : 0;
+    var total = r2(trip + xAdd);
+    return { xAdd: xAdd, band: band, total: total, price: price, kml: kml, hasFuel: hasFuel, liters: liters, fuelTrip: fuelTrip, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, clean: clean, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && hasFuel };
   }
   function fuelCalc() {
     var f = state.fuelDraft || getData().fuel || {};
@@ -1589,7 +1594,7 @@
     var c = fuelCalc();
     if (!c.ok) return '<p class="fine" style="margin:8px 0 0">لسه محتاج تضبط سعر اللتر وكام كيلو العربية بتمشي في اللتر — دوس علامة الضبط فوق.</p>';
     var hasKm = c.km > 0;
-    var big = hasKm ? money(c.trip) : money(c.cost);
+    var big = hasKm ? money(c.total) : money(c.cost);
     var cap = hasKm ? ('تكلفة مشوار ' + nfmt(c.km) + ' كم') : 'تكلفة الكيلو';
     return '<div class="fare"><span>' + cap + '</span><b>' + big + '</b><small>ج.م</small></div>' +
       '<div class="frow"><span>البنزين للكيلو</span><b>' + money(c.perL) + ' ج.م</b></div>' +
@@ -1600,7 +1605,9 @@
       '<div class="frow"><span>تكلفة الكيلو</span><b>' + money(c.cost) + ' ج.م</b></div>' +
       (hasKm ? '<div class="frow"><span>بنزين المشوار (' + nfmt(c.km) + ' كم)</span><b>' + nfmt(c.liters) + ' لتر</b></div>' : '') +
       (hasKm ? '<div class="frow"><span>تكلفة بنزين المشوار</span><b>' + money(c.fuelTrip) + ' ج.م</b></div>' : '') +
-      (hasKm ? '<div class="frow"><span>تكلفة المشوار (' + nfmt(c.km) + ' كم)</span><b>' + money(c.trip) + ' ج.م</b></div>' : '');
+      (hasKm ? '<div class="frow"><span>تكلفة المشوار (' + nfmt(c.km) + ' كم)</span><b>' + money(c.trip) + ' ج.م</b></div>' : '') +
+      (hasKm && c.xAdd > 0 ? '<div class="frow addrow"><span>زيادة (' + (c.band === 'over' ? 'فوق 200 كم' : 'أقل من 200 كم') + ')</span><b>+' + money(c.xAdd) + ' ج.م</b></div>' : '') +
+      (hasKm && c.xAdd > 0 ? '<div class="frow addrow"><span>الإجمالي بالزيادة</span><b>' + money(c.total) + ' ج.م</b></div>' : '');
   }
   function fuelView() {
     if (state.fuelPage === 'set') return fuelSetPage();
@@ -1640,6 +1647,12 @@
     return '<div class="card">' + head +
       odo +
       field('مشيت كام كيلو؟', 'fkm', f.km, 'مثال: 15', 'tel', 'numeric') +
+      '<p class="sh">زيادة التسعيرة حسب المسافة</p>' +
+      '<div class="fpair">' +
+        field('أقل من 200 كم — زيادة (ج.م)', 'fxunder', f.xUnder, 'مثال: 50', 'tel', 'numeric') +
+        field('فوق 200 كم — زيادة (ج.م)', 'fxover', f.xOver, 'مثال: 100', 'tel', 'numeric') +
+      '</div>' +
+      '<p class="fine" style="margin:6px 0 0">الزيادة بتتحدد على «مشيت كام كيلو»: أقل من 200 كم بتاخد زيادة الشريحة الأولى، و200 كم أو أكتر بتاخد التانية.</p>' +
       '<div id="fuelres">' + fuelResHtml() + '</div>' +
       (state.fuelSaved ? '<p class="okmsg">الضبط اتحفظ ✓</p>' : '') +
       '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط المحفوظ — دوس «ضبط» فوق لو عايز تغيّره.</p>' +
@@ -2600,6 +2613,21 @@
           clearTimeout(fsave);
           fsave = setTimeout(function () { var dd = getData(); dd.fuelUpd = Date.now(); setData(dd); }, 900);
         }
+        var box = document.getElementById('fuelres');
+        if (box) box.innerHTML = fuelResHtml();
+      };
+    });
+    [['fxunder', 'xUnder'], ['fxover', 'xOver']].forEach(function (p2) {
+      var fe = document.getElementById('f-' + p2[0]);
+      if (!fe) return;
+      fe.oninput = function () {
+        var d = getData();
+        if (!d.fuel || typeof d.fuel !== 'object') d.fuel = {};
+        d.fuel[p2[1]] = fe.value;
+        d.fuelUpd = Date.now();
+        write(dataKey(state.user.id), d);
+        clearTimeout(fsave);
+        fsave = setTimeout(function () { var dd = getData(); dd.fuelUpd = Date.now(); setData(dd); }, 900);
         var box = document.getElementById('fuelres');
         if (box) box.innerHTML = fuelResHtml();
       };

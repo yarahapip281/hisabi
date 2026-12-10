@@ -236,3 +236,6 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
   .fheadbtns{flex:1 1 100%;justify-content:flex-end}
   .fhead h2{flex:1 1 100%;text-align:right;margin:2px 0 0}
 }
+
+.frow.addrow{background:#fff8e8;border-radius:8px;padding:2px 6px;margin-top:2px}
+.frow.addrow b{color:#a15c00}
