@@ -1236,41 +1236,115 @@
   }
   function quotesHtml() {
     var list = (getData().quotes || []).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
-    if (!list.length) return '<p class="fine" style="margin:6px 0 0">لسه مفيش تسعيرات محفوظة — اكتب المكان والكيلومترات ودوس «حفظ».</p>';
+    if (!list.length) return '<p class="fine" style="margin:6px 0 0">لسه مفيش تسعيرات محفوظة. اكتب المكان والكيلومترات ودوس «حفظ».</p>';
     return list.map(function (t) {
-      var conf = state.qDel === t.id;
+      var id = esc(t.id), conf = state.qDel === t.id;
       return '<div class="qitem"><span class="qn">' + esc(t.place || '') + '</span>' +
-        '<span class="qk">' + nfmt(t.km) + ' كم</span>' +
-        '<b>' + money(t.cost) + ' ج.م</b>' +
-        (conf
-          ? '<button class="tiny rowdel" data-qdel-confirm="' + esc(t.id) + '">تأكيد</button>'
-          : '<button class="tiny" data-qdel="' + esc(t.id) + '" aria-label="حذف">🗑️</button>') + '</div>';
+        '<span class="qk">' + nfmt(t.km) + ' كم</span><b>' + money(t.cost) + ' ج.م</b>' +
+        (conf ? '<button type="button" class="tiny rowdel" data-qdel-confirm="' + id + '">تأكيد</button>' :
+          '<button type="button" class="tiny" data-qedit="' + id + '">تعديل</button>' +
+          '<button type="button" class="tiny" data-qdel="' + id + '" aria-label="حذف">🗑️</button>') + '</div>';
     }).join('');
   }
+  function quoteDraft(place, km, c, old, now) {
+    return Object.assign({}, old || {}, { id: old ? old.id : uid(), place: place, km: km,
+      cost: r2(c.total), perKm: r2(c.perKm), liters: r2(c.liters), price: c.price,
+      kml: c.kml, ts: old ? old.ts : now, upd: Math.max(now, old ? num(old.upd) + 1 : 0) });
+  }
+  // Use the untouched stored object, not the normalized read used for display/calculation.
+  function saveQuoteChanges(change) {
+    var key = dataKey(state.user.id);
+    try {
+      var raw = localStorage.getItem(P + key), d = raw === null ? {} : JSON.parse(raw);
+      if (!d || typeof d !== 'object' || Array.isArray(d) || (d.quotes != null && !Array.isArray(d.quotes))) return false;
+      if (!change(d, (d.quotes || []).slice())) return false;
+      return write(key, d);
+    } catch (e) { return false; }
+  }
+  function quoteFeedback(err, msg) { state.qErr = err || ''; state.qMsg = msg || ''; render(); }
+  function quoteReset() { state.quotePlace = ''; state.quoteKm = ''; state.qEdit = ''; state.qDel = ''; }
   function addQuote() {
     var c = quoteCalc();
-    var place = String(state.quotePlace || '').trim(), km = num(state.quoteKm);
-    state.qErr = '';
-    state.qMsg = false;
-    if (!place) { state.qErr = 'اكتب المكان الأول.'; render(); return; }
-    if (!(km > 0)) { state.qErr = 'اكتب كام كيلو.'; render(); return; }
-    if (!c.ok) { state.qErr = 'اضبط البنزين الأول من علامة الضبط.'; render(); return; }
-    var d = getData();
-    d.quotes.push({ id: uid(), place: place, km: km, cost: r2(c.total), perKm: r2(c.perKm), liters: r2(c.liters), price: c.price, kml: c.kml, ts: Date.now(), upd: Date.now() });
-    setData(d);
-    state.quotePlace = '';
-    state.quoteKm = '';
-    state.qMsg = true;
-    render();
+    var place = String(state.quotePlace || '').trim(), km = num(state.quoteKm), editing = state.qEdit;
+    if (!place) return quoteFeedback('اكتب المكان الأول.');
+    if (!(km > 0)) return quoteFeedback('اكتب كام كيلو.');
+    if (!c.ok) return quoteFeedback('لازم يكون سعر اللتر ومعدل الاستهلاك محفوظين في «ضبط».');
+    var ok = saveQuoteChanges(function (d, rows) {
+      var i = editing ? rows.findIndex(function (t) { return t.id === editing; }) : -1;
+      if (editing && i < 0) return false;
+      var item = quoteDraft(place, km, c, i >= 0 ? rows[i] : null, Date.now());
+      if (i >= 0) rows[i] = item; else rows.push(item);
+      d.quotes = rows;
+      return true;
+    });
+    if (!ok) return quoteFeedback('التسعيرة ما اتحفظتش. مفيش بيانات اتغيرت.');
+    quoteReset();
+    quoteFeedback('', editing ? 'التعديل اتحفظ ✓' : 'التسعيرة اتحفظت ✓');
   }
   function delQuote(id) {
-    var d = getData();
-    d.quotes = (d.quotes || []).filter(function (t) { return t.id !== id; });
-    d.tomb[id] = Date.now();
-    setData(d);
+    var ok = saveQuoteChanges(function (d, rows) {
+      var old = rows.find(function (t) { return t.id === id; });
+      if (!old) return false;
+      d.quotes = rows.filter(function (t) { return t.id !== id; });
+      d.tomb = Object.assign({}, d.tomb || {});
+      d.tomb[id] = Math.max(Date.now(), num(old.upd) + 1);
+      return true;
+    });
+    if (state.qEdit === id) quoteReset();
+    state.qDel = '';
+    quoteFeedback(ok ? '' : 'الحذف ما اتحفظش.');
   }
-  // ---- صورة «قائمة أسعار المشاوير» ----
-  // مصدر السعر لكل بند في مكان واحد — لو اتغيّر (البرنامج يحسبه ولا هو يكتبه) يتعدل هنا بس
+  function quoteImportParse(text) {
+    var digits = '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹';
+    var lines = String(text || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    if (!lines.length || lines.length > 100) return { err: 'اكتب من 1 إلى 100 مكان، كل مكان ومسافته في سطر.' };
+    var rows = [], f = getData().fuel;
+    for (var i = 0; i < lines.length; i++) {
+      var m = lines[i].match(/^(.+?)\s*([0-9٠-٩۰-۹]+(?:[.,٫][0-9٠-٩۰-۹]+)?)\s*(?:كم|كيلو)?$/);
+      var place = m && m[1].trim();
+      var km = m ? Number(m[2].replace(/[٠-٩۰-۹]/g, function (v) { return String(digits.indexOf(v) % 10); }).replace(/[٫,]/g, '.')) : 0;
+      if (!place || place.length > 120 || /[\d٠-٩۰-۹.,٫+−-]$/.test(place) || !Number.isFinite(km) || km <= 0) return { err: 'راجع الاسم والمسافة في السطر رقم ' + (i + 1) + '.' };
+      var c = fuelMath(f, km);
+      if (!c.ok || !Number.isFinite(c.total)) return { err: 'مش قادر أحسب الأسعار من الضبط الحالي. مفيش حاجة اتحفظت.' };
+      rows.push({ place: place, km: km, calc: c });
+    }
+    return { rows: rows };
+  }
+  function quoteImportCommit() {
+    var p = quoteImportParse(state.qBulkText);
+    if (p.err) { state.qBulkRows = null; return quoteFeedback(p.err); }
+    if (!state.qBulkRows || JSON.stringify(p.rows) !== JSON.stringify(state.qBulkRows)) {
+      state.qBulkRows = p.rows; return quoteFeedback('راجع الأسعار الحالية قبل الحفظ.');
+    }
+    var added = 0, skipped = 0;
+    var ok = saveQuoteChanges(function (d, rows) {
+      var seen = new Set();
+      function pair(place, km) { return JSON.stringify([String(place).trim().replace(/\s+/g, ' '), num(km)]); }
+      rows.forEach(function (t) { seen.add(pair(t.place, t.km)); });
+      var now = Date.now();
+      p.rows.forEach(function (r, i) {
+        var key = pair(r.place, r.km);
+        if (seen.has(key)) { skipped++; return; }
+        seen.add(key); rows.push(quoteDraft(r.place, r.km, r.calc, null, now - i)); added++;
+      });
+      d.quotes = rows;
+      return true;
+    });
+    if (!ok) return quoteFeedback('القائمة ما اتحفظتش. مفيش بيانات اتغيرت.');
+    state.qBulkText = ''; state.qBulkRows = null; state.qBulkOpen = false;
+    quoteFeedback('', 'اتضاف ' + added + ' مكان' + (skipped ? '، واتساب ' + skipped + ' بند مطابق للموجود' : '') + ' ✓');
+  }
+  function quoteImportHtml() {
+    if (!state.qBulkOpen) return '<button class="btn alt" id="quote-bulk-open" type="button">إضافة قائمة أماكن</button>';
+    return '<button class="btn alt" id="quote-bulk-open" type="button">إغلاق إضافة القائمة</button>' +
+      '<p class="fine">الصق اسم كل مكان والمسافة في سطر لوحده. الأسعار هتتحسب من ضبطك الحالي، والسجل والضبط مش هيتغيروا.</p>' +
+      '<label class="field"><span>الأماكن والمسافات</span><textarea id="quote-bulk-text" rows="5" maxlength="15000" dir="auto">' + esc(state.qBulkText || '') + '</textarea></label>' +
+      '<button class="btn alt" id="quote-bulk-preview" type="button">راجع القائمة والأسعار</button>' +
+      (state.qBulkRows ? '<div id="quote-bulk-review">' + state.qBulkRows.map(function (r) {
+        return '<div class="qitem"><span class="qn">' + esc(r.place) + '</span><span class="qk">' + nfmt(r.km) + ' كم</span><b>' + money(r.calc.total) + ' ج.م</b></div>';
+      }).join('') + '<p class="fine">لو نفس الاسم والمسافة محفوظين، مش هيتضافوا تاني.</p>' +
+        '<button class="btn" id="quote-bulk-save" type="button">حفظ الأماكن</button></div>' : '');
+  }
   function quotePriceFor(t) { return num(t.cost); }
   function rrPath(x, px, py, w, h, r) {
     r = Math.min(r, w / 2, h / 2);
@@ -2024,10 +2098,12 @@
       field('كام كيلو', 'qkm', state.quoteKm || '', 'مثال: 30', 'tel', 'numeric') +
       '<div class="qrow">' +
         '<label class="field"><span>التسعيرة</span><input id="f-qprice" type="text" readonly value="' + esc(quotePriceText()) + '" placeholder="بتطلع لوحدها"></label>' +
-        '<button class="btn qsave" id="quote-save" type="button">حفظ</button>' +
+        '<button class="btn qsave" id="quote-save" type="button">' + (state.qEdit ? 'حفظ التعديل' : 'حفظ') + '</button>' +
       '</div>' +
       (state.qErr ? '<p class="err">' + esc(state.qErr) + '</p>' : '') +
-      (state.qMsg ? '<p class="okmsg">التسعيرة اتحفظت ✓</p>' : '') +
+      (state.qMsg ? '<p class="okmsg">' + esc(state.qMsg) + '</p>' : '') +
+      (state.qEdit ? '<button class="btn alt" id="quote-edit-cancel" type="button">إلغاء التعديل</button>' : '') +
+      quoteImportHtml() +
       '<p class="sh" style="margin-top:10px">التسعيرات المحفوظة</p>' +
       '<div id="quotes">' + quotesHtml() + '</div>' +
       '<button class="btn" id="quote-img" type="button" style="margin-top:12px">إصدار صورة</button>' +
@@ -3100,6 +3176,30 @@
       var d = getData(); delete d.quoteBg; d.quoteBgUpd = Date.now(); setData(d);
       state.qErr = ''; state.qNote = 'رجعت الخلفية الأصلية.'; render();
     };
+    var qCancel = document.getElementById('quote-edit-cancel');
+    if (qCancel) qCancel.onclick = function () { quoteReset(); quoteFeedback(); };
+    var qBulkOpen = document.getElementById('quote-bulk-open');
+    if (qBulkOpen) qBulkOpen.onclick = function () { state.qBulkOpen = !state.qBulkOpen; state.qBulkRows = null; quoteFeedback(); };
+    var qBulkText = document.getElementById('quote-bulk-text');
+    if (qBulkText) qBulkText.oninput = function () {
+      state.qBulkText = qBulkText.value;
+      state.qBulkRows = null;
+      var review = document.getElementById('quote-bulk-review');
+      if (review) review.hidden = true;
+    };
+    var qPreview = document.getElementById('quote-bulk-preview');
+    if (qPreview) qPreview.onclick = function () { var p = quoteImportParse(state.qBulkText); state.qBulkRows = p.rows || null; quoteFeedback(p.err); };
+    var qCommit = document.getElementById('quote-bulk-save');
+    if (qCommit) qCommit.onclick = quoteImportCommit;
+    document.querySelectorAll('[data-qedit]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-qedit'), item = getData().quotes.find(function (t) { return t.id === id; });
+        if (!item) return;
+        state.qEdit = id; state.qDel = ''; state.quotePlace = item.place; state.quoteKm = String(item.km);
+        quoteFeedback(); window.scrollTo(0, 0);
+        var input = document.getElementById('f-qplace'); if (input) input.focus();
+      };
+    });
     document.querySelectorAll('[data-qdel]').forEach(function (b) {
       b.onclick = function () {
         var id = b.getAttribute('data-qdel');
@@ -3108,7 +3208,7 @@
       };
     });
     document.querySelectorAll('[data-qdel-confirm]').forEach(function (b) {
-      b.onclick = function () { delQuote(b.getAttribute('data-qdel-confirm')); state.qDel = ''; render(); };
+      b.onclick = function () { delQuote(b.getAttribute('data-qdel-confirm')); };
     });
     if ((el = document.getElementById('home-wird'))) el.onclick = openFromHome;
     if ((el = document.getElementById('home-wird-page'))) el.onclick = openFromHome;
