@@ -917,6 +917,7 @@
   }
   function render() {
     if (state.user) { uiLoad(); uiSave(); }
+    if (state.tab === 'fuel') { state.tab = 'home'; try { uiSave(); } catch (e) {} }
     if (!state.user) { root.innerHTML = authView(); bindAuth(); return; }
     fixCats();
     natSync();
@@ -965,8 +966,7 @@
       ['log', 'السجل', ico('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/>')],
       ['debt', 'الالتزامات', ico('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3 11h18"/>')],
       ['mem', 'تذكار', ico('<path d="M6 4h12v16l-6-4-6 4z"/>')],
-      ['qur', 'قرآن', ico('<path d="M12 6c-2-1.4-4.6-1.6-7-1.2V19c2.4-.4 5-.2 7 1.2 2-1.4 4.6-1.6 7-1.2V4.8c-2.4-.4-5-.2-7 1.2z"/><path d="M12 6v14.2"/>')],
-      ['fuel', 'البنزين', ico('<path d="M6 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16"/><path d="M4 21h13"/><path d="M15 9h2.5a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V9l-2.5-2.5"/><path d="M7 7h5"/>')]
+      ['qur', 'قرآن', ico('<path d="M12 6c-2-1.4-4.6-1.6-7-1.2V19c2.4-.4 5-.2 7 1.2 2-1.4 4.6-1.6 7-1.2V4.8c-2.4-.4-5-.2-7 1.2z"/><path d="M12 6v14.2"/>')]
     ];
     var dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>';
     var menu = state.menu ? '<div class="appmenu" id="appmenu">' +
@@ -974,8 +974,8 @@
       '<button type="button" data-act="share">مشاركة</button>' +
       '<button type="button" data-act="logout" class="danger">تسجيل الخروج</button>' +
       '</div>' : '';
-    var TOP = ['log', 'debt', 'mem', 'qur', 'fuel'], BOT = ['home', 'out', 'in', 'bal'];
-    var SHORT = { log: 'السجل', debt: 'التزامات', mem: 'تذكار', qur: 'قرآن', fuel: 'البنزين' };
+    var TOP = ['log', 'debt', 'mem', 'qur'], BOT = ['home', 'out', 'in', 'bal'];
+    var SHORT = { log: 'السجل', debt: 'التزامات', mem: 'تذكار', qur: 'قرآن' };
     var byId = {}; tabs.forEach(function (t) { byId[t[0]] = t; });
     var topnav = '<div class="topnav">' + TOP.map(function (id) {
       var t = byId[id];

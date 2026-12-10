@@ -1,0 +1,14 @@
+{
+  "name": "تسعيرة",
+  "short_name": "تسعيرة",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#eaf6ee",
+  "theme_color": "#0f6b3d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
