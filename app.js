@@ -1124,9 +1124,10 @@
       (list.length ? list.map(rowHtml).join('') : '<p class="fine">مفيش مصاريف متسجلة</p>') + '</div>';
     return html;
   }
-  function fuelCalc() {
-    var f = state.fuelDraft || getData().fuel || {};
-    var price = num(f.price), kml = num(f.kml), km = num(f.km);
+  function fuelMath(f, km) {
+    f = f || {};
+    km = num(km);
+    var price = num(f.price), kml = num(f.kml);
     var oilPrice = num(f.oilPrice), oilKm = num(f.oilKm);
     var tyrePrice = num(f.tyrePrice), tyreKm = num(f.tyreKm);
     var maintPrice = num(f.maintPrice), maintKm = num(f.maintKm);
@@ -1142,6 +1143,22 @@
     var cost = perL + oil + tyre + maint + clean;
     var trip = r2(cost * km);
     return { price: price, kml: kml, hasFuel: hasFuel, liters: liters, fuelTrip: fuelTrip, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, clean: clean, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && hasFuel };
+  }
+  function fuelCalc() {
+    var f = state.fuelDraft || getData().fuel || {};
+    return fuelMath(f, f.km);
+  }
+  // حاسبة صغيرة تحت الشاشة: بتقرأ الضبط المحفوظ بس، ومش بتحفظ الكيلومترات
+  function fuelQuick() { return fuelMath(getData().fuel || {}, state.fuelQkm); }
+  function qPlace() { return String(state.fuelQplace || '').trim(); }
+  function fuelQuickHtml() {
+    var c = fuelQuick();
+    if (!c.ok) return '<p class="fine" style="margin:6px 0 0">لسه مفيش ضبط محفوظ — دوس علامة الضبط فوق واكتب سعر اللتر وكام كيلو العربية بتمشي في اللتر.</p>';
+    if (!(c.km > 0)) return '<p class="fine" style="margin:6px 0 0">اكتب المكان وكام كيلو، وهتلاقي تسعيرة الكيلو وتكلفة المشوار هنا.</p>';
+    return '<div class="frow"><span>تسعيرة الكيلو</span><b>' + money(c.cost) + ' ج.م</b></div>' +
+      '<div class="frow"><span>بنزين ' + nfmt(c.km) + ' كم</span><b>' + nfmt(c.liters) + ' لتر</b></div>' +
+      '<div class="frow"><span>تكلفة البنزين</span><b>' + money(c.fuelTrip) + ' ج.م</b></div>' +
+      '<div class="fare" style="margin-top:8px"><span>تكلفة مشوار ' + (qPlace() ? esc(qPlace()) + ' — ' : '') + nfmt(c.km) + ' كم</span><b>' + money(c.trip) + '</b><small>ج.م</small></div>';
   }
   function fuelResHtml() {
     var c = fuelCalc();
@@ -1198,7 +1215,12 @@
       field('مشيت كام كيلو؟', 'fkm', f.km, 'مثال: 15', 'tel', 'numeric') +
       '<div id="fuelres">' + fuelResHtml() + '</div>' +
       (state.fuelSaved ? '<p class="okmsg">الضبط اتحفظ ✓</p>' : '') +
-      '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط اللي جوّه علامة الضبط فوق.</p></div>';
+      '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط اللي جوّه علامة الضبط فوق.</p>' +
+      '<div class="fcalc"><p class="sh">احسب مشوارك</p>' +
+        field('المكان', 'fqplace', state.fuelQplace || '', 'مثال: المعادي', 'text') +
+        field('كام كيلو', 'fqkm', state.fuelQkm || '', 'مثال: 30', 'tel', 'numeric') +
+        '<div id="fuelq">' + fuelQuickHtml() + '</div>' +
+      '</div></div>';
   }
   function wirdCard() {
     var w = getData().wird || { pos: 1, pages: 1, done: 0, day: '' };
@@ -2076,6 +2098,18 @@
         if (box) box.innerHTML = fuelResHtml();
       };
     });
+    var qEl = document.getElementById('f-fqkm');
+    if (qEl) qEl.oninput = function () {
+      state.fuelQkm = qEl.value;
+      var box = document.getElementById('fuelq');
+      if (box) box.innerHTML = fuelQuickHtml();
+    };
+    var qPl = document.getElementById('f-fqplace');
+    if (qPl) qPl.oninput = function () {
+      state.fuelQplace = qPl.value;
+      var box = document.getElementById('fuelq');
+      if (box) box.innerHTML = fuelQuickHtml();
+    };
     if ((el = document.getElementById('home-wird'))) el.onclick = openFromHome;
     if ((el = document.getElementById('home-wird-page'))) el.onclick = openFromHome;
     if ((el = document.getElementById('home-wird-open'))) el.onclick = openFromHome;
