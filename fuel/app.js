@@ -1693,9 +1693,13 @@
     var tyre = num(f.tyreKm) > 0 ? num(f.tyrePrice) / num(f.tyreKm) : 0;
     var maint = num(f.maintKm) > 0 ? num(f.maintPrice) / num(f.maintKm) : 0;
     var washPrice = num(f.cleanPrice), washKm = num(f.cleanKm);
-    var perKm = (oil + tyre + maint) > 0 ? (oil + tyre + maint) : 0;
+    var perL = num(f.kml) > 0 ? num(f.price) / num(f.kml) : 0;
+    var perKm = (perL + oil + tyre + maint) > 0 ? (perL + oil + tyre + maint) : 0;
     var sell = num(f.perKm);
     var out = '<div class="fsum">';
+    if (num(f.price) > 0 && num(f.kml) > 0) out += '<div class="frow"><span>سعر لتر البنزين</span><b>' + money(f.price) + ' ج.م</b></div>' +
+      '<div class="frow"><span>اللتر بيمشي</span><b>' + nfmt(f.kml) + ' كم</b></div>';
+    if (perL > 0) out += '<div class="frow"><span>البنزين للكيلو</span><b>' + money(perL) + ' ج.م</b></div>';
     if (perKm > 0) out += '<div class="frow"><span>الكيلو بيوقف عليك</span><b>' + money(perKm) + ' ج.م</b></div>';
     if (sell > 0) out += '<div class="frow addrow"><span>سعر الكيلو اللي بتبيعه</span><b>' + money(sell) + ' ج.م</b></div>';
     if (washPrice > 0 && washKm > 0) out += '<div class="frow"><span>غسيل بعد ' + nfmt(washKm) + ' كم</span><b>' + money(washPrice) + ' ج.م</b></div>';
@@ -1708,6 +1712,12 @@
     var f = state.fuelDraft || getData().fuel || {};
     var head = '<div class="fhead"><div class="fheadbtns">' + backBtn() + '</div><h2>ضبط البنزين</h2></div>';
     return '<div class="card">' + head +
+      '<p class="sh">سعر البنزين</p>' +
+      '<div class="fpair">' +
+        field('سعر لتر البنزين (ج.م)', 'fprice', f.price, 'مثال: 23', 'tel', 'numeric') +
+        field('اللتر بيمشي كام كيلو', 'fkml', f.kml, 'مثال: 15', 'tel', 'numeric') +
+      '</div>' +
+      '<p class="fine" style="margin:6px 0 0">سعر اللتر ÷ الكيلومترات اللي اللتر بيمشيها = البنزين للكيلو، وبيتضاف في «الكيلو بيوقف عليك» تحت.</p>' +
       '<p class="sh">سعر الكيلو اللي بتبيعه</p>' +
       field('سعر الكيلو (ج.م) — اللي بتاخده على الكيلو', 'fperkm', f.perKm, 'مثال: 7', 'tel', 'numeric') +
       '<p class="fine" style="margin:6px 0 0">ده السعر اللي بتاخده على الكيلو — هو اللي بيتحسب عليه «الفلوس كلها».</p>' +
@@ -2635,7 +2645,7 @@
     if (saveEl) saveEl.onclick = function () {
       var d = getData();
       var merged = {};
-      [['price', 23], ['kml', ''], ['oilPrice', 1500], ['oilKm', 4000], ['tyrePrice', 0], ['tyreKm', 0], ['maintPrice', 1000], ['maintKm', 1000], ['cleanPrice', 0], ['cleanKm', 0], ['km', ''], ['perKm', ''], ['xUnder', 0], ['xOver', 0], ['odo1', ''], ['odo2', ''], ['odo1Img', ''], ['odo2Img', '']].forEach(function (k) {
+      [['price', ''], ['kml', ''], ['oilPrice', 1500], ['oilKm', 4000], ['tyrePrice', 0], ['tyreKm', 0], ['maintPrice', 1000], ['maintKm', 1000], ['cleanPrice', 0], ['cleanKm', 0], ['km', ''], ['perKm', ''], ['xUnder', 0], ['xOver', 0], ['odo1', ''], ['odo2', ''], ['odo1Img', ''], ['odo2Img', '']].forEach(function (k) {
         merged[k[0]] = (state.fuelDraft && state.fuelDraft[k[0]] !== undefined) ? state.fuelDraft[k[0]] : ((d.fuel && d.fuel[k[0]] !== undefined) ? d.fuel[k[0]] : k[1]);
       });
       d.fuel = merged;
