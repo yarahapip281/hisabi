@@ -1125,7 +1125,7 @@
     return html;
   }
   function fuelCalc() {
-    var f = getData().fuel || {};
+    var f = state.fuelDraft || getData().fuel || {};
     var price = num(f.price), kml = num(f.kml), km = num(f.km);
     var oilPrice = num(f.oilPrice), oilKm = num(f.oilKm);
     var tyrePrice = num(f.tyrePrice), tyreKm = num(f.tyreKm);
@@ -1157,8 +1157,9 @@
   }
   function fuelView() { return fuelCard(); }
   function fuelCard() {
-    var f = getData().fuel || {};
-    var open = state.fuelOpen === undefined ? !(num(f.kml) > 0) : !!state.fuelOpen;
+    var saved = getData().fuel || {};
+    var open = state.fuelOpen === undefined ? !(num(saved.kml) > 0) : !!state.fuelOpen;
+    var f = (open && state.fuelDraft) ? state.fuelDraft : saved;
     var gearIco = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>';
     var head = '<div class="fhead"><h2>حساب البنزين</h2><button class="gear' + (open ? ' on' : '') + '" id="fuel-gear" type="button" data-fopen="' + (open ? '1' : '0') + '" aria-label="ضبط حساب البنزين" aria-expanded="' + (open ? 'true' : 'false') + '">' + gearIco + '</button></div>';
     var settings = open ? '<div class="fset"><p class="ttl" style="margin:2px 0 6px">الضبط</p>' +
@@ -1184,10 +1185,13 @@
           field('الصيانة بكام (ج.م)', 'fmaintprice', f.maintPrice, '1000', 'tel', 'numeric') +
           field('كل كام كيلو', 'fmaintkm', f.maintKm, '1000', 'tel', 'numeric') +
         '</div>' +
-        '<p class="fine" style="margin:2px 0 0">كل بند بيتحسب للكيلو لوحده: سعره ÷ الكيلومترات بتاعته. الكاوتش والنظافة لو صفر مش هيتحسبوا. الضبط ده بيتحفظ على حسابك ومش بيظهر بره.</p></div>' : '';
+        '<p class="fine" style="margin:6px 0 0">كل بند بيتحسب للكيلو لوحده: سعره ÷ الكيلومترات بتاعته. الكاوتش والنظافة لو صفر مش هيتحسبوا.</p>' +
+        '<p class="fine" style="margin:4px 0 0">التعديلات متتحفظش غير لما تدوس «حفظ».</p>' +
+        '<button class="btn" id="fuel-save" type="button">حفظ</button></div>' : '';
     return '<div class="card">' + head + settings +
       field('مشيت كام كيلو؟', 'fkm', f.km, 'مثال: 15', 'tel', 'numeric') +
       '<div id="fuelres">' + fuelResHtml() + '</div>' +
+      (state.fuelSaved ? '<p class="okmsg">الضبط اتحفظ ✓</p>' : '') +
       '<p class="fine" style="margin:8px 0 0">التسعيرة بتتحسب على الضبط اللي جوّه علامة الضبط فوق.</p></div>';
   }
   function wirdCard() {
@@ -2015,22 +2019,46 @@
     var fsave = null;
     var gearEl = document.getElementById('fuel-gear');
     if (gearEl) gearEl.onclick = function () {
-      state.fuelOpen = gearEl.getAttribute('data-fopen') !== '1';
+      var wasOpen = gearEl.getAttribute('data-fopen') === '1';
+      state.fuelSaved = false;
+      if (wasOpen) { state.fuelOpen = false; state.fuelDraft = null; }
+      else { state.fuelDraft = JSON.parse(JSON.stringify(getData().fuel || {})); state.fuelOpen = true; }
+      render();
+    };
+    var saveEl = document.getElementById('fuel-save');
+    if (saveEl) saveEl.onclick = function () {
+      var d = getData();
+      var merged = {};
+      [['price', 23], ['kml', ''], ['oilPrice', 1500], ['oilKm', 4000], ['tyrePrice', 0], ['tyreKm', 0], ['maintPrice', 1000], ['maintKm', 1000], ['cleanPrice', 0], ['cleanKm', 0], ['km', '']].forEach(function (k) {
+        merged[k[0]] = (state.fuelDraft && state.fuelDraft[k[0]] !== undefined) ? state.fuelDraft[k[0]] : ((d.fuel && d.fuel[k[0]] !== undefined) ? d.fuel[k[0]] : k[1]);
+      });
+      d.fuel = merged;
+      d.fuelUpd = Date.now();
+      setData(d);
+      state.fuelDraft = null;
+      state.fuelOpen = false;
+      state.fuelSaved = true;
       render();
     };
     [['fprice', 'price'], ['fkml', 'kml'], ['foilprice', 'oilPrice'], ['foilkm', 'oilKm'], ['ftyreprice', 'tyrePrice'], ['ftyrekm', 'tyreKm'], ['fcleanprice', 'cleanPrice'], ['fcleankm', 'cleanKm'], ['fmaintprice', 'maintPrice'], ['fmaintkm', 'maintKm'], ['fkm', 'km']].forEach(function (p) {
       var fe = document.getElementById('f-' + p[0]);
       if (!fe) return;
       fe.oninput = function () {
-        var d = getData();
-        if (!d.fuel || typeof d.fuel !== 'object') d.fuel = {};
-        d.fuel[p[1]] = fe.value;
-        d.fuelUpd = Date.now();
-        write(dataKey(state.user.id), d);
+        var key = p[1], val = fe.value;
+        if (key !== 'km' && state.fuelDraft) {
+          state.fuelDraft[key] = val;
+          state.fuelSaved = false;
+        } else {
+          var d = getData();
+          if (!d.fuel || typeof d.fuel !== 'object') d.fuel = {};
+          d.fuel[key] = val;
+          d.fuelUpd = Date.now();
+          write(dataKey(state.user.id), d);
+          clearTimeout(fsave);
+          fsave = setTimeout(function () { var dd = getData(); dd.fuelUpd = Date.now(); setData(dd); }, 900);
+        }
         var box = document.getElementById('fuelres');
         if (box) box.innerHTML = fuelResHtml();
-        clearTimeout(fsave);
-        fsave = setTimeout(function () { var dd = getData(); dd.fuelUpd = Date.now(); setData(dd); }, 900);
       };
     });
     if ((el = document.getElementById('home-wird'))) el.onclick = openFromHome;
