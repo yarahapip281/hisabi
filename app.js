@@ -417,14 +417,38 @@
     render();
   }
   // سحب تاني لما التطبيق يرجع للشاشة أو النت يرجع
+  function linkRemote() {
+    if (!state.user || state.user.remote || !navigator.onLine) return Promise.resolve();
+    var u = state.user;
+    return rpc('hs_signup', { p_phone: u.phone, p_name: u.name, p_salt: u.salt, p_hash: u.hash }).then(function (res) {
+      var done = function (rid) {
+        if (!rid) return;
+        u.remote = rid;
+        var all = users().map(function (x) { return x.id === u.id ? u : x; });
+        saveUsers(all);
+        state.user = u;
+        syncCycle();
+      };
+      if (res && res.ok && res.user_id) { done(res.user_id); return; }
+      if (res && res.ok === false && res.error === 'taken') {
+        return rpc('hs_login', { p_phone: u.phone, p_hash: u.hash }).then(function (r2) {
+          if (r2 && r2.ok && r2.user_id) done(r2.user_id);
+        });
+      }
+    }).catch(function () {});
+  }
+
   function autoSync(force) {
-    if (!state.user || !state.user.remote || !navigator.onLine) return;
+    if (!state.user) return;
+    if (!navigator.onLine) return;
+    if (!state.user.remote) { linkRemote(); return; }
     if (!force && Date.now() - lastCycle < 4000) return;
     syncCycle();
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) autoSync(); });
   window.addEventListener('focus', function () { autoSync(); });
   window.addEventListener('online', function () { autoSync(true); });
+  setTimeout(function () { try { autoSync(true); } catch (e) {} }, 1800);
 
   // ---- one-time move of the مشاويري مصاري entries (same origin) ----
   function migrate() {
