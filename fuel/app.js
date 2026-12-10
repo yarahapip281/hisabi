@@ -1599,14 +1599,13 @@
     if (hasKm && !c.hasRate) {
       return '<p class="fine" style="margin:8px 0 0">اكتب <b>سعر الكيلو</b> فوق (أو اضبطه من «تسعيرة») عشان يظهر لك المجموع.</p>';
     }
-    if (!c.ok && !c.hasRate) return '<p class="fine" style="margin:8px 0 0">اكتب سعر الكيلو فوق — أو اضبط سعر اللتر وكام كيلو العربية بتمشي في اللتر من علامة الضبط.</p>';
-    var big = hasKm ? money(c.total) : money(c.cost);
-    var cap = hasKm ? ('الفلوس كلها (' + nfmt(c.km) + ' كم × ' + money(c.perKm) + ')') : 'تكلفة الكيلو';
-    return '<div class="fare"><span>' + cap + '</span><b>' + big + '</b><small>ج.م</small></div>' +
-      (hasKm ? '<div class="frow"><span>تكلفة الكيلو</span><b>' + money(c.cost) + ' ج.م</b></div>' : '') +
-      (hasKm && c.xAdd > 0 ? '<div class="frow addrow"><span>زيادة (' + (c.band === 'over' ? 'فوق 200 كم' : 'أقل من 200 كم') + ')</span><b>+' + money(c.xAdd) + ' ج.م</b></div>' : '') +
-      (hasKm && c.wash > 0 ? '<div class="frow addrow"><span>غسيل (بعد ' + nfmt(c.washKm) + ' كم)</span><b>+' + money(c.wash) + ' ج.م</b></div>' : '') +
-      (hasKm ? '<div class="frow addrow"><span>الفلوس كلها</span><b>' + money(c.total) + ' ج.م</b></div>' : '');
+    if (!hasKm) {
+      if (!c.hasRate) return '<p class="fine" style="margin:8px 0 0">اكتب سعر الكيلو فوق — أو اضبط سعر اللتر وكام كيلو العربية بتمشي في اللتر من علامة الضبط.</p>';
+      return '<p class="fine" style="margin:8px 0 0">اكتب «مشيت كام كيلو» فوق، ويظهر لك الحساب هنا.</p>';
+    }
+    return '<div class="fare"><span>الفلوس كلها (' + nfmt(c.km) + ' كم × ' + money(c.perKm) + ')</span><b>' + money(c.total) + '</b><small>ج.م</small></div>' +
+      (c.xAdd > 0 ? '<div class="frow addrow"><span>زيادة (' + (c.band === 'over' ? 'فوق 200 كم' : 'أقل من 200 كم') + ')</span><b>+' + money(c.xAdd) + ' ج.م</b></div>' : '') +
+      (c.wash > 0 ? '<div class="frow addrow"><span>غسيل (بعد ' + nfmt(c.washKm) + ' كم)</span><b>+' + money(c.wash) + ' ج.م</b></div>' : '');
   }
   function fuelView() {
     if (state.fuelPage === 'set') return fuelSetPage();
