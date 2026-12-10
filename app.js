@@ -47,14 +47,14 @@
 
   // ---- data ----
   function dataKey(id) { return 'u:' + id + ':money'; }
-  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0, last: 0 }; if (!d.fuel || typeof d.fuel !== 'object') d.fuel = { price: 23, kml: '', oilPrice: 1500, oilKm: 4000, tyrePrice: 0, tyreKm: 0, carValue: 200000, carKm: 200000, cleanPrice: 0, cleanKm: 0, km: '' };
+  function getData() { var d = read(dataKey(state.user.id), null); if (!d || typeof d !== 'object') d = { items: [], tomb: {} }; if (!Array.isArray(d.items)) d.items = []; if (!Array.isArray(d.debts)) d.debts = []; if (!Array.isArray(d.notes)) d.notes = []; if (!Array.isArray(d.counts)) d.counts = []; if (!d.tomb || typeof d.tomb !== 'object') d.tomb = {}; if (!d.wird || typeof d.wird !== 'object') d.wird = { pos: 1, pages: 1, day: '', done: 0, last: 0 }; if (!d.fuel || typeof d.fuel !== 'object') d.fuel = { price: 23, kml: '', oilPrice: 1500, oilKm: 4000, tyrePrice: 0, tyreKm: 0, maintPrice: 1000, maintKm: 1000, cleanPrice: 0, cleanKm: 0, km: '' };
     else {
       if (d.fuel.oilPrice === undefined) d.fuel.oilPrice = 1500;
       if (d.fuel.oilKm === undefined) d.fuel.oilKm = 4000;
       if (d.fuel.tyrePrice === undefined) d.fuel.tyrePrice = 0;
       if (d.fuel.tyreKm === undefined) d.fuel.tyreKm = 0;
-      if (d.fuel.carValue === undefined) d.fuel.carValue = 200000;
-      if (d.fuel.carKm === undefined) d.fuel.carKm = 200000;
+      if (d.fuel.maintPrice === undefined) d.fuel.maintPrice = 1000;
+      if (d.fuel.maintKm === undefined) d.fuel.maintKm = 1000;
       if (d.fuel.cleanPrice === undefined) d.fuel.cleanPrice = 0;
       if (d.fuel.cleanKm === undefined) d.fuel.cleanKm = 0;
     }
@@ -1129,16 +1129,16 @@
     var price = num(f.price), kml = num(f.kml), km = num(f.km);
     var oilPrice = num(f.oilPrice), oilKm = num(f.oilKm);
     var tyrePrice = num(f.tyrePrice), tyreKm = num(f.tyreKm);
-    var carValue = num(f.carValue), carKm = num(f.carKm);
+    var maintPrice = num(f.maintPrice), maintKm = num(f.maintKm);
     var cleanPrice = num(f.cleanPrice), cleanKm = num(f.cleanKm);
     var perL = kml > 0 ? price / kml : 0;
     var oil = oilKm > 0 ? oilPrice / oilKm : 0;
     var tyre = tyreKm > 0 ? tyrePrice / tyreKm : 0;
-    var dep = carKm > 0 ? carValue / carKm : 0;
+    var maint = maintKm > 0 ? maintPrice / maintKm : 0;
     var clean = cleanKm > 0 ? cleanPrice / cleanKm : 0;
-    var cost = perL + oil + tyre + dep + clean;
+    var cost = perL + oil + tyre + maint + clean;
     var trip = r2(cost * km);
-    return { price: price, kml: kml, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, carValue: carValue, carKm: carKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, dep: dep, clean: clean, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && kml > 0 };
+    return { price: price, kml: kml, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, clean: clean, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && kml > 0 };
   }
   function fuelResHtml() {
     var c = fuelCalc();
@@ -1150,7 +1150,7 @@
       '<div class="frow"><span>البنزين للكيلو</span><b>' + money(c.perL) + ' ج.م</b></div>' +
       '<div class="frow"><span>الزيت للكيلو</span><b>' + money(c.oil) + ' ج.م</b></div>' +
       '<div class="frow"><span>الكاوتش للكيلو</span><b>' + money(c.tyre) + ' ج.م</b></div>' +
-      '<div class="frow"><span>هلاك العربية للكيلو</span><b>' + money(c.dep) + ' ج.م</b></div>' +
+      '<div class="frow"><span>صيانة العربية للكيلو</span><b>' + money(c.maint) + ' ج.م</b></div>' +
       '<div class="frow"><span>نظافة العربية للكيلو</span><b>' + money(c.clean) + ' ج.م</b></div>' +
       '<div class="frow"><span>تكلفة الكيلو</span><b>' + money(c.cost) + ' ج.م</b></div>' +
       (hasKm ? '<div class="frow"><span>تكلفة المشوار (' + nfmt(c.km) + ' كم)</span><b>' + money(c.trip) + ' ج.م</b></div>' : '');
@@ -1179,10 +1179,10 @@
           field('الغسيل بكام (ج.م)', 'fcleanprice', f.cleanPrice, '0', 'tel', 'numeric') +
           field('بيعدي كام كيلو', 'fcleankm', f.cleanKm, '0', 'tel', 'numeric') +
         '</div>' +
-        '<p class="sh">هلاك العربية</p>' +
+        '<p class="sh">صيانة العربية</p>' +
         '<div class="fpair">' +
-          field('قيمة العربية (ج.م)', 'fcarvalue', f.carValue, '200000', 'tel', 'numeric') +
-          field('بتعمل كام كيلو', 'fcarkm', f.carKm, '200000', 'tel', 'numeric') +
+          field('الصيانة بكام (ج.م)', 'fmaintprice', f.maintPrice, '1000', 'tel', 'numeric') +
+          field('كل كام كيلو', 'fmaintkm', f.maintKm, '1000', 'tel', 'numeric') +
         '</div>' +
         '<p class="fine" style="margin:2px 0 0">كل بند بيتحسب للكيلو لوحده: سعره ÷ الكيلومترات بتاعته. الكاوتش والنظافة لو صفر مش هيتحسبوا. الضبط ده بيتحفظ على حسابك ومش بيظهر بره.</p></div>' : '';
     return '<div class="card">' + head + settings +
@@ -2018,7 +2018,7 @@
       state.fuelOpen = gearEl.getAttribute('data-fopen') !== '1';
       render();
     };
-    [['fprice', 'price'], ['fkml', 'kml'], ['foilprice', 'oilPrice'], ['foilkm', 'oilKm'], ['ftyreprice', 'tyrePrice'], ['ftyrekm', 'tyreKm'], ['fcleanprice', 'cleanPrice'], ['fcleankm', 'cleanKm'], ['fcarvalue', 'carValue'], ['fcarkm', 'carKm'], ['fkm', 'km']].forEach(function (p) {
+    [['fprice', 'price'], ['fkml', 'kml'], ['foilprice', 'oilPrice'], ['foilkm', 'oilKm'], ['ftyreprice', 'tyrePrice'], ['ftyrekm', 'tyreKm'], ['fcleanprice', 'cleanPrice'], ['fcleankm', 'cleanKm'], ['fmaintprice', 'maintPrice'], ['fmaintkm', 'maintKm'], ['fkm', 'km']].forEach(function (p) {
       var fe = document.getElementById('f-' + p[0]);
       if (!fe) return;
       fe.oninput = function () {
