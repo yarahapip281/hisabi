@@ -1190,7 +1190,7 @@
       (list.length ? list.map(rowHtml).join('') : '<p class="fine">مفيش مصاريف متسجلة</p>') + '</div>';
     return html;
   }
-  function fuelMath(f, km) {
+  function fuelMath(f, km, paidExtra) {
     f = f || {};
     km = num(km);
     var price = num(f.price), kml = num(f.kml);
@@ -1208,6 +1208,9 @@
     var washOn = cleanPrice > 0 && cleanKm > 0 && km > cleanKm;
     var wash = washOn ? r2(cleanPrice) : 0;
     var cost = perL + oil + tyre + maint;
+    // «دفعت كام وليه»: مبلغ بيتضاف على «الفلوس كلها» (كرتة، تصليح، أي حاجة)
+    var paid = r2(num(paidExtra));
+    var paidFor = String((f && f.paidFor) || '').trim();
     var trip = r2(cost * km);
     // زيادة التسعيرة بشريحتين: الحد الفاصل بالكيلو بيحدده المستخدم في «ضبط»
     var xUnder = num(f.xUnder), xOver = num(f.xOver), xKm = num(f.xKm);
@@ -1219,15 +1222,15 @@
     var perKm = r2(perKmExact);
     var hasRate = hasFuel && perKm > 0;
     var base = r2(perKmExact * km);
-    var total = r2(base + xAdd + wash);
-    return { perKm: perKm, perKmIn: perKmIn, hasRate: hasRate, base: base, xAdd: xAdd, band: band, xKm: xKm, total: total, price: price, kml: kml, hasFuel: hasFuel, liters: liters, fuelTrip: fuelTrip, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, wash: wash, washOn: washOn, washKm: cleanKm, washPrice: cleanPrice, km: km, perL: perL, cost: cost, trip: trip, ok: price > 0 && hasFuel };
+    var total = r2(base + xAdd + wash + paid);
+    return { perKm: perKm, perKmIn: perKmIn, hasRate: hasRate, base: base, xAdd: xAdd, band: band, xKm: xKm, total: total, price: price, kml: kml, hasFuel: hasFuel, liters: liters, fuelTrip: fuelTrip, oilPrice: oilPrice, oilKm: oilKm, tyrePrice: tyrePrice, tyreKm: tyreKm, maintPrice: maintPrice, maintKm: maintKm, cleanPrice: cleanPrice, cleanKm: cleanKm, oil: oil, tyre: tyre, maint: maint, wash: wash, washOn: washOn, washKm: cleanKm, washPrice: cleanPrice, km: km, perL: perL, cost: cost, trip: trip, paid: paid, paidFor: paidFor, ok: price > 0 && hasFuel };
   }
   function fuelCalc() {
     var f = state.fuelDraft || getData().fuel || {};
-    return fuelMath(f, f.km);
+    return fuelMath(f, f.km, num(f.paid));
   }
   // حاسبة صغيرة تحت الشاشة: بتقرأ الضبط المحفوظ بس، ومش بتحفظ الكيلومترات
-  function quoteCalc() { return fuelMath(getData().fuel || {}, num(state.quoteKm)); }
+  function quoteCalc() { return fuelMath(getData().fuel || {}, num(state.quoteKm), 0); }
   function quotePriceText() {
     var c = quoteCalc();
     if (!c.ok) return '';
@@ -1564,7 +1567,7 @@
     return dmy(dn(t)) + ' · ' + h12 + ':' + pad(m) + ' ' + ap;
   }
   function tripCost(km) {
-    var c = fuelMath(getData().fuel || {}, num(km));
+    var c = fuelMath(getData().fuel || {}, num(km), 0);
     return c && c.ok ? r2(c.trip) : 0;
   }
   function pruneTripPhotos(d) {
@@ -1576,12 +1579,13 @@
     var d = getData();
     if (!Array.isArray(d.trips)) d.trips = [];
     var now = Date.now(), cost = tripCost(km);
-    var cm = fuelMath(getData().fuel || {}, num(km));
+    var fNow = getData().fuel || {};
+    var cm = fuelMath(fNow, num(km), num(fNow.paid));
     var det = {
       km: r2(km), perKm: r2(cm.perKm), price: cm.price, kml: cm.kml,
       fuel: r2(cm.fuelTrip), oil: r2(cm.oil * num(km)), tyre: r2(cm.tyre * num(km)),
       maint: r2(cm.maint * num(km)), wash: cm.wash, washKm: cm.washKm, washOn: cm.washOn,
-      xAdd: cm.xAdd, band: cm.band, xKm: cm.xKm, total: cm.hasRate ? r2(cm.total) : r2(cost)
+      xAdd: cm.xAdd, band: cm.band, xKm: cm.xKm, paid: cm.paid, paidFor: cm.paidFor, total: r2(cm.hasRate ? cm.total : cost + num(cm.paid))
     };
     var img1 = state.odo1Img || ((d.fuel && d.fuel.odo1Img) || '');
     var img2 = state.odo2Img || ((d.fuel && d.fuel.odo2Img) || '');
@@ -1648,6 +1652,7 @@
     if (d.maint > 0) h += row('صيانة العربية', money(d.maint) + ' ج.م');
     if (d.wash > 0) h += row('نظافة العربية (بعد ' + nfmt(d.washKm) + ' كم)', '+' + money(d.wash) + ' ج.م');
     if (d.xAdd > 0) h += row('زيادة التسعيرة (' + (d.band === 'over' ? 'فوق ' : 'أقل من ') + nfmt(d.xKm) + ' كم)', '+' + money(d.xAdd) + ' ج.م');
+    if (d.paid > 0) h += row('دفعت' + (d.paidFor ? ' (' + esc(d.paidFor) + ')' : ''), '+' + money(d.paid) + ' ج.م');
     return h;
   }
   function tripsHtml() {
@@ -1726,6 +1731,7 @@
       var dd = getData();
       if (!dd.fuel || typeof dd.fuel !== 'object') dd.fuel = {};
       delete dd.fuel.odo1; delete dd.fuel.odo2; delete dd.fuel.odo1Img; delete dd.fuel.odo2Img; dd.fuel.km = '';
+      dd.fuel.paid = ''; dd.fuel.paidFor = '';
       dd.fuelUpd = Date.now();
       setData(dd);
       state.odo1 = ''; state.odo2 = ''; state.odo1Img = ''; state.odo2Img = '';
@@ -1781,8 +1787,11 @@
     var hasKm = c.km > 0;
     if (!hasKm) return '<p class="fine" style="margin:8px 0 0">اكتب «مشيت كام كيلو» فوق، ويظهر لك حساب الرحلة هنا.</p>';
     if (!c.hasRate) return '<p class="fine" style="margin:8px 0 0">اضبط <b>سعر لتر البنزين</b> و<b>اللتر بيمشي كام كيلو</b> من «ضبط» عشان يظهر الإجمالي.</p>';
-    var rate = fareRateText(c.total, c.km);
-    return '<div class="fare"><span>الفلوس كلها (' + nfmt(c.km) + ' كم × ' + rate + ')</span><b>' + money(c.total) + '</b><small>ج.م</small></div>';
+    var rate = fareRateText(r2(c.total - c.paid), c.km);
+    var paidTxt = c.paid > 0 ? ' + ' + money(c.paid) + ' دفعتهم' : '';
+    return '<div class="fare"><span>الفلوس كلها (' + nfmt(c.km) + ' كم × ' + rate + paidTxt + ')</span><b>' + money(c.total) + '</b><small>ج.م</small></div>' +
+      (c.paid > 0 ? '<p class="fine" style="margin:6px 0 0">دفعت ' + money(c.paid) + ' ج.م' +
+        (c.paidFor ? ' — ' + esc(c.paidFor) : '') + '، واتضافوا على الفلوس كلها.</p>' : '');
   }
   function fuelView() {
     if (state.fuelPage === 'set') return fuelSetPage();
@@ -1821,6 +1830,9 @@
       '<p class="fine" style="margin:8px 0 0">المسافة = عداد النهاية − عداد البداية، وبتتكتب لوحدها في «مشيت كام كيلو» — وتقدر تعدّلها بإيدك في أي وقت.</p>';
     return '<div class="card">' + head +
       odo +
+      '<p class="sh" style="margin-top:12px">دفعت حاجة في الطريق؟</p>' +
+      field('دفعت كام؟', 'fpaid', f.paid, 'مثال: 100', 'tel', 'numeric') +
+      field('دفعت ليه؟', 'fpaidfor', f.paidFor, 'مثال: كرتة') +
       field('مشيت كام كيلو؟', 'fkm', f.km, 'مثال: 15', 'tel', 'numeric') +
       '<div id="fuelres">' + fuelResHtml() + '</div>' +
       '<button class="btn" id="trip-new" type="button" style="margin-top:10px">رحلة جديدة</button>' +
@@ -3064,7 +3076,7 @@
     if (saveEl) saveEl.onclick = function () {
       var d = getData();
       var merged = {};
-      [['price', ''], ['kml', ''], ['oilPrice', 1500], ['oilKm', 4000], ['tyrePrice', 0], ['tyreKm', 0], ['maintPrice', 1000], ['maintKm', 1000], ['cleanPrice', 0], ['cleanKm', 0], ['km', ''], ['perKm', ''], ['xKm', ''], ['xUnder', ''], ['xOver', ''], ['odo1', ''], ['odo2', ''], ['odo1Img', ''], ['odo2Img', '']].forEach(function (k) {
+      [['price', ''], ['kml', ''], ['oilPrice', 1500], ['oilKm', 4000], ['tyrePrice', 0], ['tyreKm', 0], ['maintPrice', 1000], ['maintKm', 1000], ['cleanPrice', 0], ['cleanKm', 0], ['km', ''], ['perKm', ''], ['xKm', ''], ['xUnder', ''], ['xOver', ''], ['odo1', ''], ['odo2', ''], ['odo1Img', ''], ['odo2Img', ''], ['paid', ''], ['paidFor', '']].forEach(function (k) {
         merged[k[0]] = (state.fuelDraft && state.fuelDraft[k[0]] !== undefined) ? state.fuelDraft[k[0]] : ((d.fuel && d.fuel[k[0]] !== undefined) ? d.fuel[k[0]] : k[1]);
       });
       // اللي مكتوب في الخانات على الشاشة هو اللي بيتحفظ — حتى لو الخانة اتفضّت
@@ -3080,7 +3092,7 @@
       state.fuelPage = 'main';
       render(); window.scrollTo(0, 0);
     };
-    [['fprice', 'price'], ['fkml', 'kml'], ['foilprice', 'oilPrice'], ['foilkm', 'oilKm'], ['ftyreprice', 'tyrePrice'], ['ftyrekm', 'tyreKm'], ['fcleanprice', 'cleanPrice'], ['fcleankm', 'cleanKm'], ['fmaintprice', 'maintPrice'], ['fmaintkm', 'maintKm'], ['fxunder', 'xUnder'], ['fxover', 'xOver'], ['fkm', 'km']].forEach(function (p) {
+    [['fprice', 'price'], ['fkml', 'kml'], ['foilprice', 'oilPrice'], ['foilkm', 'oilKm'], ['ftyreprice', 'tyrePrice'], ['ftyrekm', 'tyreKm'], ['fcleanprice', 'cleanPrice'], ['fcleankm', 'cleanKm'], ['fmaintprice', 'maintPrice'], ['fmaintkm', 'maintKm'], ['fxunder', 'xUnder'], ['fxover', 'xOver'], ['fkm', 'km'], ['fpaid', 'paid'], ['fpaidfor', 'paidFor']].forEach(function (p) {
       var fe = document.getElementById('f-' + p[0]);
       if (!fe) return;
       fe.oninput = function () {
