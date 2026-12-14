@@ -8,7 +8,7 @@
   var VAPID = 'BLecuCnbzrWnhxPgY19dd4QqJ2VCAdCUwTLprVsWb76XPtTIOwvQ1wKDF6uLHUs6UAmMC_tY6EXEb9MxdDr_wwM';
   var SWFILE = 'sw.js';
   var root = document.getElementById('root');
-  var state = { user: null, tab: 'home', cat: '', catOpen: false, shareMsg: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', mLead: '5', editId: '', debtBucket: 'cash', dDom: '', dCount: '', dLead: '5', debtEdit: '', edName: '', edTotal: '', edPaid: '', edDue: '', edMonthly: '', edCount: '', edDom: '', edLead: '5', dErr: '', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', qview: 'root', qpage: 1, adh: '', qerr: '', adhC: {}, setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '', menu: false, profName: '', profEmail: '', profMsg: '', profErr: '', pwCur: '', pwNew: '', pwNew2: '', pwMsg: '', pwErr: '', cntcash: '', cnthand: '', cntinsta: '', countDay: '', countMsg: '' };
+  var state = { logLevel: 'day', logAt: null, user: null, tab: 'home', cat: '', catOpen: false, shareMsg: '', amount: '', note: '', bucketOut: 'cash', bucketIn: 'cash', incAmount: '', incNote: '', day: today(), view: 'day', msg: '', err: '', delId: '', debtSide: 'me', dName: '', dTotal: '', dPaid: '', dDue: '', dMonthly: '', pushOn: false, mText: '', mDate: '', mLead: '5', editId: '', debtBucket: 'cash', dDom: '', dCount: '', dLead: '5', debtEdit: '', edName: '', edTotal: '', edPaid: '', edDue: '', edMonthly: '', edCount: '', edDom: '', edLead: '5', dErr: '', trOpen: false, trFrom: 'cash', trTo: 'insta', trAmount: '', trNote: '', trDay: today(), screen: 'auto', qview: 'root', qpage: 1, adh: '', qerr: '', adhC: {}, setupName: '', setupPhone: '', setupPass: '', setupPass2: '', remember: true, loginPhone: '', loginPass: '', menu: false, profName: '', profEmail: '', profMsg: '', profErr: '', pwCur: '', pwNew: '', pwNew2: '', pwMsg: '', pwErr: '', cntcash: '', cnthand: '', cntinsta: '', countDay: '', countMsg: '' };
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -1655,22 +1655,126 @@
     if (d.paid > 0) h += row('دفعت' + (d.paidFor ? ' (' + esc(d.paidFor) + ')' : ''), '+' + money(d.paid) + ' ج.م');
     return h;
   }
+  function tripItemHtml(t) {
+    var conf = state.tDel === t.id;
+    return '<div class="titem">' +
+      '<div class="ttop"><b>' + nfmt(t.km) + ' كم</b><span class="tdate">' + esc(dtLabel(t.ts)) + '</span></div>' +
+      '<div class="trow"><span>عداد البداية: <b>' + esc(String(t.odo1 || '')) + '</b></span><span>عداد النهاية: <b>' + esc(String(t.odo2 || '')) + '</b></span></div>' +
+      tripDetHtml(t) +
+      '<div class="trow tcost"><b>' + money(t.det && t.det.total ? t.det.total : t.cost) + ' ج.م</b>' +
+        (conf ? '<button class="tiny rowdel" data-tdel-confirm="' + esc(t.id) + '">تأكيد الحذف</button>'
+              : '<button class="tiny" data-tdel="' + esc(t.id) + '" aria-label="حذف">🗑️</button>') + '</div>' +
+      ((t.img1 || t.img2) ? '<div class="tshots">' +
+        (t.img1 ? '<img src="' + t.img1 + '" alt="عداد البداية">' : '') +
+        (t.img2 ? '<img src="' + t.img2 + '" alt="عداد النهاية">' : '') + '</div>' : '') +
+      '</div>';
+  }
   function tripsHtml() {
     var list = (getData().trips || []).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
     if (!list.length) return '<p class="fine" style="margin:8px 0 0">لسه مفيش مشاوير مسجلة — اكتب عداد البداية والنهاية في الرئيسية، وبعدها دوس «رحلة جديدة» عشان الرحلة تتحفظ هنا.</p>';
-    return list.map(function (t) {
-      var conf = state.tDel === t.id;
-      return '<div class="titem">' +
-        '<div class="ttop"><b>' + nfmt(t.km) + ' كم</b><span class="tdate">' + esc(dtLabel(t.ts)) + '</span></div>' +
-        '<div class="trow"><span>عداد البداية: <b>' + esc(String(t.odo1 || '')) + '</b></span><span>عداد النهاية: <b>' + esc(String(t.odo2 || '')) + '</b></span></div>' +
-        tripDetHtml(t) +
-        '<div class="trow tcost"><b>' + money(t.det && t.det.total ? t.det.total : t.cost) + ' ج.م</b>' +
-          (conf ? '<button class="tiny rowdel" data-tdel-confirm="' + esc(t.id) + '">تأكيد الحذف</button>'
-                : '<button class="tiny" data-tdel="' + esc(t.id) + '" aria-label="حذف">🗑️</button>') + '</div>' +
-        ((t.img1 || t.img2) ? '<div class="tshots">' +
-          (t.img1 ? '<img src="' + t.img1 + '" alt="عداد البداية">' : '') +
-          (t.img2 ? '<img src="' + t.img2 + '" alt="عداد النهاية">' : '') + '</div>' : '') +
-        '</div>';
+    return list.map(tripItemHtml).join('');
+  }
+  // ---- السجل: تصفح باليوم والشهر والسنة + ملخص التكاليف تحت كل فترة ----
+  var AR_MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var AR_DAY = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  function logLevel() { return state.logLevel === 'month' || state.logLevel === 'year' ? state.logLevel : 'day'; }
+  function logAnchor() {
+    var a = state.logAt;
+    if (!a || typeof a !== 'object' || !num(a.y)) {
+      var n = new Date();
+      a = { y: n.getFullYear(), m: n.getMonth(), d: n.getDate() };
+      state.logAt = a;
+    }
+    return a;
+  }
+  function logNow() {
+    var n = new Date();
+    state.logAt = { y: n.getFullYear(), m: n.getMonth(), d: n.getDate() };
+  }
+  function logSetLevel(lv) {
+    state.logLevel = lv;
+    logNow();
+    render(); window.scrollTo(0, 0);
+  }
+  function logShift(n) {
+    var a = logAnchor(), lv = logLevel(), d = new Date(a.y, a.m, a.d, 12, 0, 0);
+    if (lv === 'day') d.setDate(d.getDate() + n);
+    else if (lv === 'month') { d.setDate(1); d.setMonth(d.getMonth() + n); }
+    else { d.setDate(1); d.setMonth(0); d.setFullYear(d.getFullYear() + n); }
+    state.logAt = { y: d.getFullYear(), m: d.getMonth(), d: d.getDate() };
+    render(); window.scrollTo(0, 0);
+  }
+  function logToday() { logNow(); render(); window.scrollTo(0, 0); }
+  function logLabel() {
+    var a = logAnchor(), lv = logLevel();
+    if (lv === 'year') return String(a.y);
+    if (lv === 'month') return AR_MON[a.m] + ' ' + a.y;
+    var d = new Date(a.y, a.m, a.d, 12, 0, 0);
+    return AR_DAY[d.getDay()] + ' ' + pad(a.d) + '-' + pad(a.m + 1) + '-' + a.y;
+  }
+  function logInPeriod(t) {
+    var a = logAnchor(), lv = logLevel();
+    var d = new Date(num(t.ts) || 0);
+    if (d.getFullYear() !== a.y) return false;
+    if (lv === 'year') return true;
+    if (d.getMonth() !== a.m) return false;
+    if (lv === 'month') return true;
+    return d.getDate() === a.d;
+  }
+  function logPeriodTrips() {
+    return (getData().trips || []).filter(logInPeriod).sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
+  }
+  // مجموع الفترة: بنجمع اللي اتسجل مع كل مشوار وقت ما اتعمل
+  function logSumOf(list) {
+    var s = { n: list.length, km: 0, fuel: 0, oil: 0, tyre: 0, maint: 0, wash: 0, xAdd: 0, paid: 0, total: 0, old: 0 };
+    list.forEach(function (t) {
+      var d = t.det;
+      s.km = r2(s.km + num(t.km));
+      if (!d) { s.old++; s.total = r2(s.total + num(t.cost)); return; }
+      s.fuel = r2(s.fuel + num(d.fuel));
+      s.oil = r2(s.oil + num(d.oil));
+      s.tyre = r2(s.tyre + num(d.tyre));
+      s.maint = r2(s.maint + num(d.maint));
+      s.wash = r2(s.wash + num(d.wash));
+      s.xAdd = r2(s.xAdd + num(d.xAdd));
+      s.paid = r2(s.paid + num(d.paid));
+      s.total = r2(s.total + num(d.total !== undefined ? d.total : t.cost));
+    });
+    return s;
+  }
+  function logSumHtml(list) {
+    var f = getData().fuel || {}, lv = logLevel(), s = logSumOf(list);
+    var row = function (lbl, val) { return '<div class="frow"><span>' + lbl + '</span><b>' + val + '</b></div>'; };
+    var h = '<div class="fsum"><p class="sh" style="margin:0 0 4px">ملخص ' + (lv === 'day' ? 'اليوم' : lv === 'month' ? 'الشهر' : 'السنة') + '</p>';
+    h += row('عدد المشاوير', s.n ? nfmt(s.n) + (s.n === 1 ? ' مشوار' : ' مشاوير') : 'مفيش');
+    if (s.n) h += row('المسافة', nfmt(s.km) + ' كم');
+    if (num(f.price) > 0 && num(f.kml) > 0) h += row('البنزين', money(s.fuel) + ' ج.م');
+    if (num(f.oilPrice) > 0 && num(f.oilKm) > 0) h += row('الزيت', money(s.oil) + ' ج.م');
+    if (num(f.tyrePrice) > 0 && num(f.tyreKm) > 0) h += row('الكاوتش', money(s.tyre) + ' ج.م');
+    if (num(f.maintPrice) > 0 && num(f.maintKm) > 0) h += row('صيانة العربية', money(s.maint) + ' ج.م');
+    if (num(f.cleanPrice) > 0 && num(f.cleanKm) > 0) h += row('غسيل العربية', money(s.wash) + ' ج.م');
+    if (num(f.xKm) > 0) h += row('زيادة التسعيرة', money(s.xAdd) + ' ج.م');
+    if (s.paid > 0) h += row('دفعت في الطريق', money(s.paid) + ' ج.م');
+    if (s.n) h += '<div class="frow big"><span>إجمالي التكلفة</span><b>' + money(s.total) + ' ج.م</b></div>';
+    if (s.old) h += '<p class="fine" style="margin:6px 0 0">' + nfmt(s.old) + (s.old === 1 ? ' مشوار قديم ' : ' مشاوير قديمة ') + 'اتسجل قبل ما نضيف التفصيل — داخل في الإجمالي بس مش متقسم على البنود.</p>';
+    h += '</div>';
+    return h;
+  }
+  function logListHtml(list) {
+    var lv = logLevel();
+    if (!list.length) return '<p class="fine" style="margin:10px 0 0">' + (lv === 'day' ? 'مفيش مشاوير في اليوم ده.' : 'مفيش مشاوير في ' + (lv === 'month' ? 'الشهر' : 'السنة') + ' دي.') + '</p>';
+    if (lv === 'day') return list.map(tripItemHtml).join('');
+    var groups = [], byKey = {};
+    list.forEach(function (t) {
+      var k = dn(num(t.ts) || 0);
+      if (!byKey[k]) { byKey[k] = { key: k, ts: num(t.ts), list: [] }; groups.push(byKey[k]); }
+      byKey[k].list.push(t);
+    });
+    return groups.map(function (g) {
+      var s = logSumOf(g.list), d = new Date(g.ts);
+      return '<div class="tgroup">' +
+        '<div class="tgrouphead"><span>' + esc(AR_DAY[d.getDay()] + ' ' + dmy(g.key)) + '</span><b>' + money(s.total) + ' ج.م</b></div>' +
+        g.list.map(tripItemHtml).join('') + '</div>';
     }).join('');
   }
   function odoNum(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
@@ -2030,10 +2134,25 @@
   function fuelMovedCount() { var f = state.user ? read('fuelmoved:' + state.user.id, null) : null; return f && f.trips ? num(f.trips) : 0; }
 
   function fuelLogPage() {
+    var lv = logLevel(), list = logPeriodTrips();
     var head = '<div class="fhead"><div class="fheadbtns">' + backBtn() + '</div><h2>سجل المشاوير</h2></div>';
-    return '<div class="card">' + head +
-      '<p class="fine" style="margin:0 0 6px">كل رحلة بتتسجل هنا لما تدوس «رحلة جديدة» في الشاشة الرئيسية — بكل تفصيلها.</p>' +
-      '<div id="trips">' + tripsHtml() + '</div>' +
+    var nav = '<div class="lognav">' +
+      '<div class="loglv">' +
+        '<button class="qbtn' + (lv === 'day' ? ' on' : '') + '" id="log-lv-day" type="button">يوم</button>' +
+        '<button class="qbtn' + (lv === 'month' ? ' on' : '') + '" id="log-lv-month" type="button">شهر</button>' +
+        '<button class="qbtn' + (lv === 'year' ? ' on' : '') + '" id="log-lv-year" type="button">سنة</button>' +
+      '</div>' +
+      '<div class="logbar">' +
+        '<button class="qbtn logstep" id="log-prev" type="button">أقدم</button>' +
+        '<b class="lognow">' + esc(logLabel()) + '</b>' +
+        '<button class="qbtn logstep" id="log-next" type="button">أحدث</button>' +
+      '</div>' +
+      '<button class="qbtn logtoday" id="log-today" type="button">' + (lv === 'day' ? 'النهارده' : lv === 'month' ? 'الشهر ده' : 'السنة دي') + '</button>' +
+      '</div>';
+    return '<div class="card">' + head + nav +
+      logSumHtml(list) +
+      '<p class="fine" style="margin:10px 0 6px">كل رحلة بتتسجل هنا لما تدوس «رحلة جديدة» في الشاشة الرئيسية — بكل تفصيلها.</p>' +
+      '<div id="trips">' + logListHtml(list) + '</div>' +
       bkBox() +
       '</div>';
   }
@@ -3008,8 +3127,18 @@
     if (logBtn) logBtn.onclick = function () {
       state.tDel = '';
       state.fuelPage = 'log';
-      render(); window.scrollTo(0, 0);
+      logToday();
     };
+    [['log-lv-day', 'day'], ['log-lv-month', 'month'], ['log-lv-year', 'year']].forEach(function (p) {
+      var b = document.getElementById(p[0]);
+      if (b) b.onclick = function () { logSetLevel(p[1]); };
+    });
+    var logPrev = document.getElementById('log-prev');
+    if (logPrev) logPrev.onclick = function () { logShift(-1); };
+    var logNext = document.getElementById('log-next');
+    if (logNext) logNext.onclick = function () { logShift(1); };
+    var logNowBtn = document.getElementById('log-today');
+    if (logNowBtn) logNowBtn.onclick = logToday;
     document.querySelectorAll('[data-tdel]').forEach(function (b) {
       b.onclick = function () {
         var id = b.getAttribute('data-tdel');

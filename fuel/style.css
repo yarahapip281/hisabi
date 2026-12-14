@@ -214,6 +214,15 @@ input{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;font-s
 .odoshot{margin-top:10px}
 .odoshot img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #cfe3d6}
 .odoshot .qbtn{margin-top:6px}
+.lognav{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+.loglv{display:flex;gap:6px}
+.loglv .qbtn{flex:1 1 0;justify-content:center;min-height:36px}
+.logbar{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.logbar .logstep{flex:0 0 auto;justify-content:center;min-width:62px}
+.lognow{flex:1 1 auto;text-align:center;font-size:14px;color:#0f6b3d;font-weight:800}
+.logtoday{align-self:center;min-height:32px}
+.tgrouphead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:12px;padding:6px 2px 0;border-top:1px solid #e6ece7;font-size:13px;font-weight:800;color:#0f6b3d}
+.tgrouphead b{font-size:13.5px}
 .titem{border:1px solid #dfe9e2;border-radius:14px;padding:10px 12px;margin-top:10px;background:#fbfdfb}
 .ttop{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .ttop b{font-size:17px;color:#1b5c3c}
