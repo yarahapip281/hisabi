@@ -1710,7 +1710,8 @@
     if (lv === 'year') return String(a.y);
     if (lv === 'month') return AR_MON[a.m] + ' ' + a.y;
     var d = new Date(a.y, a.m, a.d, 12, 0, 0);
-    return AR_DAY[d.getDay()] + ' ' + pad(a.d) + '-' + pad(a.m + 1) + '-' + a.y;
+    // علامات عزل عشان التاريخ يظهر يوم-شهر-سنة مش بيتقلب مع العربي
+    return AR_DAY[d.getDay()] + ' \u2066' + pad(a.d) + '-' + pad(a.m + 1) + '-' + a.y + '\u2069';
   }
   function logInPeriod(t) {
     var a = logAnchor(), lv = logLevel();
@@ -1773,7 +1774,7 @@
     return groups.map(function (g) {
       var s = logSumOf(g.list), d = new Date(g.ts);
       return '<div class="tgroup">' +
-        '<div class="tgrouphead"><span>' + esc(AR_DAY[d.getDay()] + ' ' + dmy(g.key)) + '</span><b>' + money(s.total) + ' ج.م</b></div>' +
+        '<div class="tgrouphead"><span>' + esc(AR_DAY[d.getDay()]) + ' \u2066' + esc(dmy(g.key)) + '\u2069</span><b>' + money(s.total) + ' ج.م</b></div>' +
         g.list.map(tripItemHtml).join('') + '</div>';
     }).join('');
   }
